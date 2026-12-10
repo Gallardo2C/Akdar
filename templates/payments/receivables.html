@@ -51,12 +51,12 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>Customer Name</th>
                     <th>Type</th>
-                    <th>Barangay & Address</th>
+                    <th>Barangay &amp; Address</th>
                     <th>Contact Phone</th>
                     <th>Gallons Held</th>
                     <th>Outstanding Credit</th>
@@ -66,30 +66,30 @@
             <tbody>
                 {% for customer in customers %}
                     <tr>
-                        <td>
+                        <td data-label="Customer">
                             <a href="{{ url_for('customers.view', id=customer.id) }}" class="fw-bold text-dark text-decoration-none">
                                 {{ customer.name }}
                             </a>
                         </td>
-                        <td>
+                        <td data-label="Type">
                             <span class="badge bg-light text-secondary border">{{ customer.customer_type.split('/')[0].strip() }}</span>
                         </td>
-                        <td>
+                        <td data-label="Address">
                             <div>{{ customer.purok_street }}</div>
                             <small class="text-primary fw-semibold">{{ customer.barangay }}, Minglanilla</small>
                         </td>
-                        <td>
+                        <td data-label="Phone">
                             <i class="fa-solid fa-phone text-muted me-1 small"></i>{{ customer.contact_number }}
                         </td>
-                        <td>
+                        <td data-label="Gallons Held">
                             <span class="badge bg-info text-dark">
                                 <i class="fa-solid fa-bottle-water me-1"></i> {{ customer.gallons_on_hand }} gal
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Credit">
                             <div class="fw-bold text-danger fs-6">{{ customer.outstanding_balance | php }}</div>
                         </td>
-                        <td class="text-end">
+                        <td data-label="Action" class="text-end">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ url_for('customers.view', id=customer.id) }}" class="btn btn-success" title="Collect Payment">
                                     <i class="fa-solid fa-hand-holding-dollar me-1"></i> Settle

@@ -91,10 +91,19 @@
             </div>
             {% endfor %}
         </div>
+
+        <!-- Mobile Floating Cart Jump Bar -->
+        <a href="#posCartPanel" class="pos-mobile-cart-bar text-decoration-none">
+            <div>
+                <i class="fa-solid fa-cart-shopping text-info me-2"></i>
+                <span id="posMobileCartCount" class="fw-bold">0 items</span>
+            </div>
+            <div class="font-mono fw-bold text-info" id="posMobileCartTotal">₱0.00 &rarr; Checkout</div>
+        </a>
     </div>
 
     <!-- RIGHT: POS Cart & Checkout Terminal -->
-    <div class="pos-cart-panel">
+    <div class="pos-cart-panel" id="posCartPanel">
         <div class="pos-cart-header">
             <div class="d-flex align-items-center">
                 <i class="fa-solid fa-cash-register me-2 text-info"></i>
@@ -176,9 +185,12 @@
                     <span class="pos-total-amount" id="cartTotal">₱0.00</span>
                 </div>
 
-                <!-- Payment Method Selection -->
+                <!-- Payment Method Selection (Cash or GCash Only) -->
                 <div class="mt-3">
-                    <label class="form-label small fw-bold text-dark mb-1">Payment Method</label>
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <label class="form-label small fw-bold text-dark mb-0">Payment Method</label>
+                        <span class="badge bg-light text-primary border font-mono" style="font-size: 0.65rem;">Cash &amp; GCash Only</span>
+                    </div>
                     <div class="btn-group w-100 mb-2" role="group">
                         <input type="radio" class="btn-check" name="payment_method" id="payMethodCash" value="Cash" checked autocomplete="off" onchange="updatePaymentMethod()">
                         <label class="btn btn-sm btn-outline-primary" for="payMethodCash">
@@ -187,13 +199,23 @@
 
                         <input type="radio" class="btn-check" name="payment_method" id="payMethodGCash" value="GCash" autocomplete="off" onchange="updatePaymentMethod()">
                         <label class="btn btn-sm btn-outline-primary" for="payMethodGCash">
-                            <i class="fa-solid fa-mobile-screen-button me-1"></i> GCash
+                            <i class="fa-solid fa-mobile-screen-button me-1"></i> GCash (Online)
                         </label>
+                    </div>
+                </div>
 
-                        <input type="radio" class="btn-check" name="payment_method" id="payMethodBank" value="Bank Transfer" autocomplete="off" onchange="updatePaymentMethod()">
-                        <label class="btn btn-sm btn-outline-primary" for="payMethodBank">
-                            <i class="fa-solid fa-building-columns me-1"></i> Bank/Card
-                        </label>
+                <!-- GCash Verification Fields (Shown when GCash selected) -->
+                <div id="gcashPosContainer" class="gcash-panel p-2 mb-2 d-none">
+                    <div class="small text-primary fw-semibold mb-1">
+                        <i class="fa-solid fa-qrcode me-1"></i> Station GCash: <span class="font-mono">{{ gcash_account_number }}</span>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">GCash Reference No. *</label>
+                        <input type="text" name="gcash_reference" id="gcashReferenceInput" class="form-control form-control-sm font-mono" placeholder="Enter GCash Ref No. (min 6 chars)" oninput="calculateChange()">
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold mb-1">Customer GCash Mobile (Optional)</label>
+                        <input type="text" name="gcash_mobile" id="gcashMobileInput" class="form-control form-control-sm font-mono" placeholder="09XX-XXX-XXXX">
                     </div>
                 </div>
 
@@ -499,6 +521,12 @@
 
         document.getElementById('cartTotal').textContent = `₱${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
 
+        const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+        const mobileCount = document.getElementById('posMobileCartCount');
+        const mobileTotal = document.getElementById('posMobileCartTotal');
+        if (mobileCount) mobileCount.textContent = `${totalQty} item${totalQty === 1 ? '' : 's'}`;
+        if (mobileTotal) mobileTotal.textContent = `₱${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} → Checkout`;
+
         calculateChange(total);
     }
 
@@ -520,6 +548,7 @@
         const changeBox = document.getElementById('changeDueBox');
         const changeDisplay = document.getElementById('changeDueDisplay');
         const amountReceivedInput = document.getElementById('amountReceived');
+        const gcashRefInput = document.getElementById('gcashReferenceInput');
 
         if (cart.length === 0) {
             btnCheckout.disabled = true;
@@ -527,10 +556,11 @@
             return;
         }
 
-        if (payMethod !== 'Cash') {
-            btnCheckout.disabled = false;
+        if (payMethod === 'GCash') {
+            const refVal = gcashRefInput ? gcashRefInput.value.trim() : '';
+            btnCheckout.disabled = refVal.length < 6;
             changeBox.className = 'pos-change-box pos-change-valid';
-            changeDisplay.textContent = 'Exact Digital Payment';
+            changeDisplay.textContent = 'GCash Exact Amount';
             return;
         }
 
@@ -571,10 +601,13 @@
     function updatePaymentMethod() {
         const payMethod = document.querySelector('input[name="payment_method"]:checked').value;
         const cashContainer = document.getElementById('cashTenderContainer');
+        const gcashContainer = document.getElementById('gcashPosContainer');
         if (payMethod === 'Cash') {
             cashContainer.style.display = 'block';
+            if (gcashContainer) gcashContainer.classList.add('d-none');
         } else {
             cashContainer.style.display = 'none';
+            if (gcashContainer) gcashContainer.classList.remove('d-none');
         }
         calculateChange();
     }

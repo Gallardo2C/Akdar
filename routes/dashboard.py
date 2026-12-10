@@ -1,8 +1,8 @@
 from datetime import date, datetime, timedelta
-from flask import Blueprint, render_template, session
+from flask import Blueprint, render_template, redirect, request, flash
 from sqlalchemy import func
 from models import db, Order, Customer, Payment, InventoryItem, Product, User
-from routes.auth import login_required
+from routes.auth import login_required, get_current_user, get_role_home_url
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -10,6 +10,11 @@ dashboard_bp = Blueprint('dashboard', __name__)
 @dashboard_bp.route('/dashboard')
 @login_required
 def index():
+    user = get_current_user()
+    if user.role != 'admin':
+        if request.path == '/dashboard':
+            flash('Access restricted: Dashboard analytics are restricted to Administrators.', 'danger')
+        return redirect(get_role_home_url(user.role))
     today = date.today()
     start_of_today = datetime.combine(today, datetime.min.time())
     end_of_today = datetime.combine(today, datetime.max.time())
@@ -30,9 +35,13 @@ def index():
     today_gallons_delivered = sum(o.containers_delivered for o in today_orders if o.delivery_status in ['Delivered', 'Completed'])
     today_gallons_returned = sum(o.empty_containers_returned for o in today_orders if o.delivery_status in ['Delivered', 'Completed'])
 
-    # Revenue & Receivables
+    # Revenue & Receivables (only confirmed Paid payments)
     today_sales = db.session.query(func.coalesce(func.sum(Payment.amount), 0.0))\
-        .filter(Payment.payment_date >= start_of_today, Payment.payment_date <= end_of_today)\
+        .filter(
+            Payment.payment_status == 'Paid',
+            Payment.payment_date >= start_of_today,
+            Payment.payment_date <= end_of_today
+        )\
         .scalar()
 
     total_all_time_transactions = Order.query.count()
@@ -73,9 +82,13 @@ def index():
         day_end = datetime.combine(day_date, datetime.max.time())
         chart_dates.append(day_date.strftime('%b %d'))
 
-        # Sales collected
+        # Sales collected (only confirmed Paid payments)
         d_sales = db.session.query(func.coalesce(func.sum(Payment.amount), 0.0))\
-            .filter(Payment.payment_date >= day_start, Payment.payment_date <= day_end)\
+            .filter(
+                Payment.payment_status == 'Paid',
+                Payment.payment_date >= day_start,
+                Payment.payment_date <= day_end
+            )\
             .scalar()
         chart_sales_amounts.append(float(d_sales))
 
@@ -86,7 +99,7 @@ def index():
         chart_delivery_counts.append(d_count)
 
     # Active riders for dispatch
-    riders = User.query.filter(User.role.in_(['rider', 'staff', 'admin']), User.is_active == True).all()
+    riders = User.query.filter(User.role.in_(['rider', 'admin']), User.is_active == True).all()
 
     return render_template(
         'dashboard/index.html',

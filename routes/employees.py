@@ -1,6 +1,6 @@
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
-from models import db, User
+from models import db, User, Customer
 from routes.auth import login_required, admin_required
 
 employees_bp = Blueprint('employees', __name__)
@@ -26,13 +26,14 @@ def index():
         )
 
     users = query.order_by(User.id.asc()).all()
-    roles = ['admin', 'cashier', 'staff', 'rider']
+    roles = ['admin', 'cashier', 'inventory_personnel', 'rider', 'customer']
 
     # Counts
     total_users = User.query.count()
     active_users = User.query.filter_by(is_active=True).count()
     admin_count = User.query.filter_by(role='admin').count()
     cashier_count = User.query.filter_by(role='cashier').count()
+    inventory_count = User.query.filter_by(role='inventory_personnel').count()
 
     return render_template(
         'employees/index.html',
@@ -43,7 +44,8 @@ def index():
         total_users=total_users,
         active_users=active_users,
         admin_count=admin_count,
-        cashier_count=cashier_count
+        cashier_count=cashier_count,
+        inventory_count=inventory_count
     )
 
 @employees_bp.route('/create', methods=['POST'])
@@ -52,7 +54,7 @@ def index():
 def create():
     username = request.form.get('username', '').strip().lower()
     full_name = request.form.get('full_name', '').strip()
-    role = request.form.get('role', 'staff').strip()
+    role = request.form.get('role', 'inventory_personnel').strip()
     phone = request.form.get('phone', '').strip()
     password = request.form.get('password', '')
 
@@ -65,20 +67,34 @@ def create():
         flash(f"A user with username '{username}' already exists.", 'danger')
         return redirect(url_for('employees.index'))
 
-    if role not in ['admin', 'cashier', 'staff', 'rider']:
-        role = 'staff'
+    if role not in ['admin', 'cashier', 'inventory_personnel', 'rider', 'customer']:
+        role = 'inventory_personnel'
+
+    customer_id = None
+    if role == 'customer':
+        cust = Customer(
+            name=full_name,
+            customer_type='Household',
+            contact_number=phone or 'N/A',
+            barangay='Poblacion Ward II',
+            purok_street='Minglanilla, Cebu'
+        )
+        db.session.add(cust)
+        db.session.flush()
+        customer_id = cust.id
 
     user = User(
         username=username,
         full_name=full_name,
         role=role,
-        phone=phone
+        phone=phone,
+        customer_id=customer_id
     )
     user.set_password(password)
     db.session.add(user)
     db.session.commit()
 
-    flash(f"Employee account '{user.full_name}' ({user.role.title()}) created successfully!", 'success')
+    flash(f"User account '{user.full_name}' ({'Inventory Personnel' if user.role == 'inventory_personnel' else user.role.title()}) created successfully!", 'success')
     return redirect(url_for('employees.index'))
 
 @employees_bp.route('/<int:id>/edit', methods=['POST'])
@@ -97,11 +113,26 @@ def edit(id):
         flash('Full Name is required.', 'danger')
         return redirect(url_for('employees.index'))
 
+    if role not in ['admin', 'cashier', 'inventory_personnel', 'rider', 'customer']:
+        role = user.role
+
     # Prevent current admin from demoting or deactivating self
     if user.id == current_user_id:
         if role != 'admin' or not is_active:
             flash("You cannot remove admin role or deactivate your own active session account.", 'warning')
             return redirect(url_for('employees.index'))
+
+    if role == 'customer' and not user.customer_id:
+        cust = Customer(
+            name=full_name,
+            customer_type='Household',
+            contact_number=phone or 'N/A',
+            barangay='Poblacion Ward II',
+            purok_street='Minglanilla, Cebu'
+        )
+        db.session.add(cust)
+        db.session.flush()
+        user.customer_id = cust.id
 
     user.full_name = full_name
     user.role = role

@@ -1,12 +1,25 @@
 import os
-from flask import Flask, render_template, session, g
+from flask import Flask, render_template, session, jsonify
+from sqlalchemy import text
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
-from models import db, bcrypt, User, SystemSetting, init_and_migrate_database
+from models import db, bcrypt, User, SystemSetting, migrate_database_schema, init_and_migrate_database
 from seed_data import seed_database
+
 
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+
+    # Enforce explicit SECRET_KEY in production
+    if app.config.get('IS_PRODUCTION') and not app.config.get('SECRET_KEY'):
+        raise RuntimeError(
+            "SECRET_KEY environment variable must be set when running in production mode."
+        )
+
+    # Trust Render reverse proxy headers (X-Forwarded-Proto, X-Forwarded-For, X-Forwarded-Host)
+    if app.config.get('IS_PRODUCTION'):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
 
     # Initialize extensions
     db.init_app(app)
@@ -63,7 +76,11 @@ def create_app(config_class=Config):
         current_user = None
         user_id = session.get('user_id')
         if user_id:
-            current_user = db.session.get(User, user_id)
+            candidate = db.session.get(User, user_id)
+            if candidate and candidate.is_active:
+                current_user = candidate
+            else:
+                session.clear()
 
         # Dynamic station settings from DB or Config fallback
         station_name = SystemSetting.get_setting('station_name', app.config.get('STATION_NAME', 'Water Refilling System'))
@@ -86,19 +103,44 @@ def create_app(config_class=Config):
             'receipt_footer': receipt_footer
         }
 
+    # Render Health-Check Endpoint (unauthenticated, checks DB connectivity)
+    @app.route('/health')
+    @app.route('/healthz')
+    def health_check():
+        try:
+            db.session.execute(text('SELECT 1'))
+            db_dialect = db.engine.dialect.name
+            return jsonify({
+                'status': 'healthy',
+                'database': 'connected',
+                'dialect': db_dialect
+            }), 200
+        except Exception as exc:
+            return jsonify({
+                'status': 'unhealthy',
+                'database': 'error',
+                'detail': str(exc) if not app.config.get('IS_PRODUCTION') else 'Database connection failed'
+            }), 503
+
     # About Page / Specifications
     @app.route('/about')
     def about():
         return render_template('about.html')
 
-    # Auto-initialize and migrate database on startup
+    # Auto-initialize and safely migrate database schema on startup without overwriting records
     with app.app_context():
         db.create_all()
+        migrate_database_schema(app)
         seed_database(app)
         init_and_migrate_database(app)
 
     return app
 
+
+# Module-level WSGI application object for `gunicorn app:app`
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get('PORT', 5000))
+    debug = not app.config.get('IS_PRODUCTION', False) and (os.environ.get('FLASK_DEBUG', '1') == '1')
+    app.run(host='0.0.0.0', port=port, debug=debug)

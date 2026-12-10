@@ -35,36 +35,50 @@
     <div class="card-body p-3">
         <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
             <!-- Search & Filters Form -->
-            <form method="GET" action="{{ url_for('products.index') }}" class="d-flex flex-wrap align-items-center gap-2">
-                <div class="input-group input-group-sm" style="min-width: 220px;">
-                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text" name="search" class="form-control" placeholder="Search product name or code..." value="{{ search }}">
+            <form method="GET" action="{{ url_for('products.index') }}" class="row g-2 align-items-center flex-grow-1">
+                <div class="col-12 col-sm-5 col-md-4">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text" name="search" class="form-control" placeholder="Search product name or code..." value="{{ search }}">
+                    </div>
                 </div>
 
-                <select name="category" class="form-select form-select-sm" style="width: 160px;" onchange="this.form.submit()">
-                    <option value="all" {% if selected_category == 'all' %}selected{% endif %}>All Categories</option>
-                    {% for cat in categories %}
-                    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
-                    {% endfor %}
-                </select>
+                <div class="col-6 col-sm-3 col-md-3">
+                    <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="all" {% if selected_category == 'all' %}selected{% endif %}>All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
 
-                <select name="status" class="form-select form-select-sm" style="width: 130px;" onchange="this.form.submit()">
-                    <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Status</option>
-                    <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
-                    <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
-                </select>
-
-                <button type="submit" class="btn btn-sm btn-light border">Filter</button>
-                {% if search or selected_category != 'all' or selected_status != 'all' %}
-                <a href="{{ url_for('products.index') }}" class="btn btn-sm btn-link text-decoration-none">Reset</a>
+                {% if not (current_user and current_user.is_customer()) %}
+                <div class="col-6 col-sm-2 col-md-2">
+                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Status</option>
+                        <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
                 {% endif %}
+
+                <div class="col-12 col-sm-2 col-md-3 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-light border">Filter</button>
+                    {% if search or selected_category != 'all' or selected_status != 'all' %}
+                    <a href="{{ url_for('products.index') }}" class="btn btn-sm btn-link text-decoration-none">Reset</a>
+                    {% endif %}
+                </div>
             </form>
 
-            <!-- Add Product Button (Staff/Admin) -->
+            <!-- Add Product Button (Staff/Admin) or Order Online (Customer) -->
             {% if current_user and current_user.can_manage_products() %}
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+            <button type="button" class="btn btn-sm btn-primary flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addProductModal">
                 <i class="fa-solid fa-plus me-1"></i> Add New Product
             </button>
+            {% elif current_user and current_user.is_customer() %}
+            <a href="{{ url_for('orders.online_order') }}" class="btn btn-sm btn-primary flex-shrink-0">
+                <i class="fa-solid fa-cart-shopping me-1"></i> Order Online (GCash)
+            </a>
             {% endif %}
         </div>
     </div>
@@ -80,7 +94,7 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>Code</th>
@@ -90,7 +104,7 @@
                     <th>Unit Price</th>
                     <th>Station Stock Status</th>
                     <th>Status</th>
-                    {% if current_user and current_user.can_manage_products() %}
+                    {% if current_user and (current_user.can_manage_products() or current_user.is_customer()) %}
                     <th class="text-end">Actions</th>
                     {% endif %}
                 </tr>
@@ -99,30 +113,30 @@
                 {% if products %}
                     {% for prod in products %}
                     <tr>
-                        <td class="font-mono fw-bold text-primary">{{ prod.code }}</td>
-                        <td>
+                        <td data-label="Code" class="font-mono fw-bold text-primary">{{ prod.code }}</td>
+                        <td data-label="Product">
                             <div class="fw-semibold text-dark">{{ prod.name }}</div>
                             {% if prod.is_refill %}
                             <small class="text-muted"><i class="fa-solid fa-recycle me-1"></i> Refill (Requires empty return)</small>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Category">
                             <span class="badge bg-light text-dark border">{{ prod.category }}</span>
                         </td>
-                        <td>
+                        <td data-label="Container">
                             {% if prod.container_type != 'None' %}
                                 <span class="badge bg-info-subtle text-info border font-mono">{{ prod.container_type }}</span>
                             {% else %}
                                 <span class="text-muted">—</span>
                             {% endif %}
                         </td>
-                        <td class="font-mono fw-bold text-dark fs-6">{{ prod.unit_price | php }}</td>
-                        <td>
+                        <td data-label="Price" class="font-mono fw-bold text-dark fs-6">{{ prod.unit_price | php }}</td>
+                        <td data-label="Stock">
                             <span class="badge bg-light text-secondary border font-mono">
                                 <i class="fa-solid fa-box text-primary me-1"></i> {{ prod.current_stock_display }}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Status">
                             {% if prod.is_active %}
                                 <span class="badge bg-success-subtle text-success border border-success-subtle font-mono">Active</span>
                             {% else %}
@@ -130,7 +144,7 @@
                             {% endif %}
                         </td>
                         {% if current_user and current_user.can_manage_products() %}
-                        <td class="text-end">
+                        <td data-label="Actions" class="text-end">
                             <div class="btn-group btn-group-sm">
                                 <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editProductModal{{ prod.id }}" title="Edit Product">
                                     <i class="fa-solid fa-pen-to-square"></i>
@@ -141,6 +155,12 @@
                                     </button>
                                 </form>
                             </div>
+                        </td>
+                        {% elif current_user and current_user.is_customer() %}
+                        <td data-label="Actions" class="text-end">
+                            <a href="{{ url_for('orders.online_order', product_id=prod.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fa-solid fa-cart-plus me-1"></i> Order (GCash)
+                            </a>
                         </td>
                         {% endif %}
                     </tr>

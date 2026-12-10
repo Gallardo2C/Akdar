@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Orders & Transactions{% endblock %}
-{% block page_heading %}Order & In-Store Transaction Records{% endblock %}
+{% block title %}{% if current_user and current_user.is_rider() %}Assigned Deliveries{% elif current_user and current_user.is_customer() %}My Orders & Status{% else %}Orders & Transactions{% endif %}{% endblock %}
+{% block page_heading %}{% if current_user and current_user.is_rider() %}Assigned Delivery Orders{% elif current_user and current_user.is_customer() %}My Water Orders &amp; Status{% else %}Order &amp; In-Store Transaction Records{% endif %}{% endblock %}
 
 {% block content %}
 <!-- Filter Tabs & Toolbar -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3">
-        <!-- Channel Type Tabs -->
+        <!-- Channel Type Tabs (Station roles only) -->
+        {% if current_user and not current_user.is_rider() and not current_user.is_customer() %}
         <div class="d-flex flex-wrap gap-2 mb-3 pb-3 border-bottom">
             <a href="{{ url_for('orders.index', order_type='all', status=selected_status) }}" class="btn btn-sm {% if selected_type == 'all' %}btn-primary{% else %}btn-light border{% endif %}">
                 <i class="fa-solid fa-list-check me-1"></i> All Transactions <span class="badge bg-secondary ms-1">{{ all_count }}</span>
@@ -19,6 +20,7 @@
                 <i class="fa-solid fa-truck-fast me-1"></i> Deliveries <span class="badge bg-secondary ms-1">{{ delivery_count }}</span>
             </a>
         </div>
+        {% endif %}
 
         <!-- Status Filter Pills -->
         <div class="d-flex flex-wrap gap-2 mb-3">
@@ -43,27 +45,29 @@
             <input type="hidden" name="status" value="{{ selected_status }}">
             <input type="hidden" name="order_type" value="{{ selected_type }}">
             
-            <div class="col-md-4">
+            <div class="col-12 col-md-4">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
                     <input type="text" name="search" class="form-control" placeholder="Search reference #, customer, location..." value="{{ search }}">
                 </div>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-12 col-sm-6 col-md-3">
                 <input type="date" name="date" class="form-control form-control-sm" value="{{ selected_date }}" placeholder="Date">
             </div>
 
-            <div class="col-md-3">
+            {% if riders %}
+            <div class="col-12 col-sm-6 col-md-3">
                 <select name="rider_id" class="form-select form-select-sm">
-                    <option value="">All Staff & Riders</option>
+                    <option value="">All Personnel &amp; Riders</option>
                     {% for rider in riders %}
                         <option value="{{ rider.id }}" {% if selected_rider == rider.id|string %}selected{% endif %}>{{ rider.full_name }} ({{ rider.role }})</option>
                     {% endfor %}
                 </select>
             </div>
+            {% endif %}
 
-            <div class="col-md-2 d-flex gap-1">
+            <div class="col-12 col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-primary w-100" title="Apply Filters">
                     <i class="fa-solid fa-filter me-1"></i> Filter
                 </button>
@@ -82,30 +86,36 @@
             <i class="fa-solid fa-receipt text-primary me-2"></i> Transactions Ledger
             <span class="badge bg-light text-dark border ms-2 font-mono">{{ orders | length }} records</span>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             {% if current_user and current_user.can_access_pos() %}
             <a href="{{ url_for('pos.index') }}" class="btn btn-sm btn-primary">
                 <i class="fa-solid fa-cash-register me-1"></i> New POS Sale
             </a>
             {% endif %}
+            {% if current_user and current_user.can_create_delivery_order() %}
             <a href="{{ url_for('orders.create') }}" class="btn btn-sm btn-outline-primary">
                 <i class="fa-solid fa-plus me-1"></i> Delivery Order
             </a>
+            {% elif current_user and current_user.is_customer() %}
+            <a href="{{ url_for('orders.online_order') }}" class="btn btn-sm btn-primary">
+                <i class="fa-solid fa-cart-shopping me-1"></i> Order Water (GCash)
+            </a>
+            {% endif %}
         </div>
     </div>
 
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>Ref No.</th>
                     <th>Channel</th>
-                    <th>Customer & Details</th>
-                    <th>Date & Time</th>
+                    <th>Customer &amp; Details</th>
+                    <th>Date &amp; Time</th>
                     <th>Amount (PHP)</th>
                     <th>Status</th>
                     <th>Payment</th>
-                    <th>Staff</th>
+                    <th>Assigned / Handler</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -113,39 +123,39 @@
                 {% if orders %}
                     {% for order in orders %}
                     <tr>
-                        <td>
+                        <td data-label="Ref No.">
                             <a href="{{ url_for('orders.view', id=order.id) }}" class="fw-bold text-primary font-mono text-decoration-none">
                                 {{ order.order_number }}
                             </a>
                         </td>
-                        <td>
+                        <td data-label="Channel">
                             {% if order.order_type == 'Walk-in' %}
                                 <span class="badge badge-walkin font-mono">
                                     <i class="fa-solid fa-store me-1"></i> Walk-in POS
                                 </span>
                             {% else %}
                                 <span class="badge badge-delivery font-mono">
-                                    <i class="fa-solid fa-truck me-1"></i> Delivery
+                                    <i class="fa-solid fa-truck me-1"></i> {{ 'Online' if order.order_source == 'Online' else 'Delivery' }}
                                 </span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Customer">
                             <div class="fw-semibold text-dark">{{ order.display_customer_name }}</div>
                             <small class="text-muted">
                                 <i class="fa-solid fa-location-dot text-danger me-1"></i>{{ order.barangay }}
                             </small>
                         </td>
-                        <td>
+                        <td data-label="Date &amp; Time">
                             <div class="font-mono small">{{ order.created_at | format_dt('%b %d, %Y') }}</div>
                             <small class="text-muted font-mono">{{ order.created_at | format_dt('%I:%M %p') }}</small>
                         </td>
-                        <td>
+                        <td data-label="Amount">
                             <div class="font-mono fw-bold text-dark">{{ order.total_amount | php }}</div>
                             {% if order.discount and order.discount > 0 %}
                             <small class="text-danger font-mono">-₱{{ "%.2f"|format(order.discount) }} disc</small>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Status">
                             {% if order.delivery_status in ['Delivered', 'Completed'] %}
                                 <span class="badge badge-completed font-mono">Completed</span>
                             {% elif order.delivery_status == 'Dispatched' %}
@@ -156,21 +166,25 @@
                                 <span class="badge badge-pending font-mono">Pending</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Payment">
                             {% if order.payment_status == 'Paid' %}
                                 <span class="badge badge-paid font-mono">Paid</span>
                             {% elif order.payment_status == 'Partial' %}
                                 <span class="badge badge-partial font-mono">Partial</span>
+                            {% elif order.payment_status == 'Pending' %}
+                                <span class="badge badge-pending font-mono">Pending</span>
+                            {% elif order.payment_status == 'Failed' %}
+                                <span class="badge badge-cancelled font-mono">Failed</span>
                             {% else %}
                                 <span class="badge badge-unpaid font-mono">Unpaid</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Staff / Rider">
                             <span class="small text-muted font-mono">
-                                {{ order.creator.full_name.split()[0] if order.creator else 'System' }}
+                                {{ order.rider.full_name.split()[0] if order.rider else (order.creator.full_name.split()[0] if order.creator else 'System') }}
                             </span>
                         </td>
-                        <td class="text-end">
+                        <td data-label="Actions" class="text-end">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ url_for('orders.view', id=order.id) }}" class="btn btn-outline-secondary" title="View Transaction">
                                     <i class="fa-solid fa-eye"></i>

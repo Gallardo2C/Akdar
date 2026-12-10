@@ -30,114 +30,241 @@
     <div class="app-wrapper">
         <!-- Blueprint Sidebar Navigation -->
         <aside class="sidebar">
-            <div class="sidebar-brand d-flex align-items-center">
-                <div class="brand-icon me-2">
-                    <i class="fa-solid fa-bottle-water"></i>
+            <div class="sidebar-brand d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center min-width-0">
+                    <div class="brand-icon me-2 flex-shrink-0">
+                        <i class="fa-solid fa-bottle-water"></i>
+                    </div>
+                    <div class="min-width-0">
+                        <div class="brand-title text-truncate">{{ station_name }}</div>
+                        <div class="brand-subtitle text-truncate">
+                            {% if current_user and current_user.is_customer() %}
+                                Customer Ordering Portal
+                            {% elif current_user and current_user.is_rider() %}
+                                Delivery Logistics
+                            {% elif current_user and current_user.is_inventory_personnel() %}
+                                Inventory &amp; Production
+                            {% else %}
+                                Commercial POS &amp; Ops
+                            {% endif %}
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <div class="brand-title">{{ station_name }}</div>
-                    <div class="brand-subtitle">Commercial POS & Operations</div>
-                </div>
+                <button type="button" id="sidebarCloseBtn" class="btn btn-sm btn-outline-light border-0 d-lg-none ms-2" aria-label="Close navigation">
+                    <i class="fa-solid fa-xmark fs-5"></i>
+                </button>
             </div>
 
             <ul class="sidebar-nav">
-                <!-- Highlighted Cashier POS Button -->
-                {% if current_user and current_user.can_access_pos() %}
-                <li class="nav-item">
-                    <a class="nav-link nav-link-pos {% if request.blueprint == 'pos' %}active{% endif %}" href="{{ url_for('pos.index') }}">
-                        <i class="fa-solid fa-cash-register"></i>
-                        <span>Cashier POS Register</span>
-                    </a>
-                </li>
-                {% endif %}
+                {% if current_user %}
+                    {% if current_user.is_customer() %}
+                        <!-- Customer Portal Navigation -->
+                        <li class="nav-item">
+                            <a class="nav-link nav-link-pos {% if request.endpoint == 'orders.online_order' %}active{% endif %}" href="{{ url_for('orders.online_order') }}">
+                                <i class="fa-solid fa-cart-shopping"></i>
+                                <span>Order Water (GCash)</span>
+                            </a>
+                        </li>
 
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
-                        <i class="fa-solid fa-gauge-high"></i>
-                        <span>Dashboard</span>
-                    </a>
-                </li>
+                        <div class="nav-section-title">Customer Portal</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'products' %}active{% endif %}" href="{{ url_for('products.index') }}">
+                                <i class="fa-solid fa-tags"></i>
+                                <span>Product Catalog</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'orders' and request.endpoint != 'orders.online_order' %}active{% endif %}" href="{{ url_for('orders.index') }}">
+                                <i class="fa-solid fa-truck-fast"></i>
+                                <span>My Orders &amp; Status</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'payments' %}active{% endif %}" href="{{ url_for('payments.index') }}">
+                                <i class="fa-solid fa-wallet"></i>
+                                <span>Transaction History</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}">
+                                <i class="fa-solid fa-id-card"></i>
+                                <span>My Account</span>
+                            </a>
+                        </li>
 
-                <!-- Operations -->
-                <div class="nav-section-title">Transactions & Customers</div>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'orders' %}active{% endif %}" href="{{ url_for('orders.index') }}">
-                        <i class="fa-solid fa-receipt"></i>
-                        <span>Orders & Transactions</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'customers' %}active{% endif %}" href="{{ url_for('customers.index') }}">
-                        <i class="fa-solid fa-users"></i>
-                        <span>Customer Management</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'payments' %}active{% endif %}" href="{{ url_for('payments.index') }}">
-                        <i class="fa-solid fa-wallet"></i>
-                        <span>Payments & Receivables</span>
-                    </a>
-                </li>
+                    {% elif current_user.is_rider() %}
+                        <!-- Delivery Personnel Navigation -->
+                        <div class="nav-section-title">Delivery Operations</div>
+                        <li class="nav-item">
+                            <a class="nav-link nav-link-pos {% if request.blueprint == 'orders' %}active{% endif %}" href="{{ url_for('orders.index') }}">
+                                <i class="fa-solid fa-motorcycle"></i>
+                                <span>Assigned Deliveries</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}">
+                                <i class="fa-solid fa-id-card"></i>
+                                <span>My Profile</span>
+                            </a>
+                        </li>
 
-                <!-- Stock & Catalog -->
-                <div class="nav-section-title">Catalog & Inventory</div>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'products' %}active{% endif %}" href="{{ url_for('products.index') }}">
-                        <i class="fa-solid fa-tags"></i>
-                        <span>Product Catalog</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'inventory' and request.endpoint != 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.index') }}">
-                        <i class="fa-solid fa-boxes-stacked"></i>
-                        <span>Gallon Inventory</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint == 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.logs') }}">
-                        <i class="fa-solid fa-clipboard-list"></i>
-                        <span>Inventory Logs</span>
-                    </a>
-                </li>
+                    {% elif current_user.is_inventory_personnel() %}
+                        <!-- Inventory Personnel Navigation -->
+                        <li class="nav-item">
+                            <a class="nav-link nav-link-pos {% if request.blueprint == 'inventory' and request.endpoint != 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.index') }}">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                                <span>Gallon Inventory</span>
+                            </a>
+                        </li>
 
-                <!-- Reports -->
-                <div class="nav-section-title">Reports & Analytics</div>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'reports' and request.endpoint != 'reports.gallon_audit' %}active{% endif %}" href="{{ url_for('reports.index') }}">
-                        <i class="fa-solid fa-chart-line"></i>
-                        <span>Sales Reports</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint == 'reports.gallon_audit' %}active{% endif %}" href="{{ url_for('reports.gallon_audit') }}">
-                        <i class="fa-solid fa-scale-balanced"></i>
-                        <span>Gallon Asset Audit</span>
-                    </a>
-                </li>
+                        <div class="nav-section-title">Stock &amp; Production</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.logs') }}">
+                                <i class="fa-solid fa-clipboard-list"></i>
+                                <span>Inventory Logs</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'products' %}active{% endif %}" href="{{ url_for('products.index') }}">
+                                <i class="fa-solid fa-tags"></i>
+                                <span>Product Availability</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'reports.gallon_audit' %}active{% endif %}" href="{{ url_for('reports.gallon_audit') }}">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                                <span>Gallon Asset Audit</span>
+                            </a>
+                        </li>
 
-                <!-- System Administration (Admin Only) -->
-                {% if current_user and current_user.is_admin() %}
-                <div class="nav-section-title">System Administration</div>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'employees' %}active{% endif %}" href="{{ url_for('employees.index') }}">
-                        <i class="fa-solid fa-user-shield"></i>
-                        <span>Employee Management</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.blueprint == 'settings' %}active{% endif %}" href="{{ url_for('settings.index') }}">
-                        <i class="fa-solid fa-sliders"></i>
-                        <span>System Settings</span>
-                    </a>
-                </li>
+                        <div class="nav-section-title">Account</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}">
+                                <i class="fa-solid fa-id-card"></i>
+                                <span>My Profile</span>
+                            </a>
+                        </li>
+
+                    {% else %}
+                        <!-- Admin / Cashier / Staff Navigation -->
+                        {% if current_user.can_access_pos() %}
+                        <li class="nav-item">
+                            <a class="nav-link nav-link-pos {% if request.blueprint == 'pos' %}active{% endif %}" href="{{ url_for('pos.index') }}">
+                                <i class="fa-solid fa-cash-register"></i>
+                                <span>Cashier POS Register</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        {% if current_user.can_access_dashboard() %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+                                <i class="fa-solid fa-gauge-high"></i>
+                                <span>Dashboard</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <!-- Transactions & Customers -->
+                        <div class="nav-section-title">Transactions &amp; Customers</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'orders' %}active{% endif %}" href="{{ url_for('orders.index') }}">
+                                <i class="fa-solid fa-receipt"></i>
+                                <span>Orders & Transactions</span>
+                            </a>
+                        </li>
+                        {% if current_user.can_manage_customers() %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'customers' %}active{% endif %}" href="{{ url_for('customers.index') }}">
+                                <i class="fa-solid fa-users"></i>
+                                <span>Customer Management</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        {% if current_user.can_manage_payments() %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'payments' %}active{% endif %}" href="{{ url_for('payments.index') }}">
+                                <i class="fa-solid fa-wallet"></i>
+                                <span>Payments &amp; Receivables</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <!-- Stock & Catalog -->
+                        <div class="nav-section-title">Catalog &amp; Inventory</div>
+                        {% if current_user.can_view_products() %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'products' %}active{% endif %}" href="{{ url_for('products.index') }}">
+                                <i class="fa-solid fa-tags"></i>
+                                <span>Product Catalog</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        {% if current_user.can_manage_inventory() %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'inventory' and request.endpoint != 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.index') }}">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                                <span>Gallon Inventory</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'inventory.logs' %}active{% endif %}" href="{{ url_for('inventory.logs') }}">
+                                <i class="fa-solid fa-clipboard-list"></i>
+                                <span>Inventory Logs</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <!-- Reports (Admin Only) -->
+                        {% if current_user.can_view_reports() %}
+                        <div class="nav-section-title">Reports &amp; Analytics</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'reports' and request.endpoint != 'reports.gallon_audit' %}active{% endif %}" href="{{ url_for('reports.index') }}">
+                                <i class="fa-solid fa-chart-line"></i>
+                                <span>Sales Reports</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'reports.gallon_audit' %}active{% endif %}" href="{{ url_for('reports.gallon_audit') }}">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                                <span>Gallon Asset Audit</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <!-- System Administration (Admin Only) -->
+                        {% if current_user.is_admin() %}
+                        <div class="nav-section-title">System Administration</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'employees' %}active{% endif %}" href="{{ url_for('employees.index') }}">
+                                <i class="fa-solid fa-user-shield"></i>
+                                <span>Employee Management</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.blueprint == 'settings' %}active{% endif %}" href="{{ url_for('settings.index') }}">
+                                <i class="fa-solid fa-sliders"></i>
+                                <span>System Settings</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <div class="nav-section-title">Account</div>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}">
+                                <i class="fa-solid fa-id-card"></i>
+                                <span>My Profile</span>
+                            </a>
+                        </li>
+                    {% endif %}
                 {% endif %}
             </ul>
 
             <!-- Current User Badge Footer -->
             <div class="sidebar-footer">
                 <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <div class="avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2 shadow-sm" style="width: 34px; height: 34px; font-weight: 700; font-size: 0.85rem;">
+                    <a href="{{ url_for('auth.profile') }}" class="d-flex align-items-center text-decoration-none">
+                        <div class="avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2 shadow-sm flex-shrink-0" style="width: 34px; height: 34px; font-weight: 700; font-size: 0.85rem;">
                             {{ current_user.full_name[0] if current_user else 'U' }}
                         </div>
                         <div style="line-height: 1.2;">
@@ -145,11 +272,11 @@
                                 {{ current_user.full_name if current_user else 'Guest' }}
                             </div>
                             <span class="badge bg-dark border border-secondary text-uppercase font-mono" style="font-size: 0.65rem;">
-                                {{ current_user.role if current_user else 'User' }}
+                                {{ 'Inventory Personnel' if current_user and current_user.role == 'inventory_personnel' else ('Delivery Personnel' if current_user and current_user.role == 'rider' else (current_user.role if current_user else 'User')) }}
                             </span>
                         </div>
-                    </div>
-                    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-danger p-1 px-2" title="Log Out">
+                    </a>
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-danger p-1 px-2" title="Log Out" aria-label="Log Out">
                         <i class="fa-solid fa-power-off"></i>
                     </a>
                 </div>
@@ -168,20 +295,51 @@
                 </div>
                 
                 <div class="topbar-actions">
-                    <span class="text-muted small d-none d-md-inline me-2 font-mono">
+                    <span class="text-muted small d-none d-xl-inline me-2 font-mono">
                         <i class="fa-regular fa-calendar-check me-1 text-primary"></i>
                         {{ station_address }}
                     </span>
 
-                    {% if current_user and current_user.can_access_pos() %}
-                    <a href="{{ url_for('pos.index') }}" class="btn btn-sm btn-primary">
-                        <i class="fa-solid fa-cash-register me-1"></i> POS Register
-                    </a>
-                    {% endif %}
+                    {% if current_user %}
+                        {% if current_user.is_customer() %}
+                            <a href="{{ url_for('orders.online_order') }}" class="btn btn-sm btn-primary">
+                                <i class="fa-solid fa-cart-shopping"></i>
+                                <span class="btn-label-desktop ms-1">Order Water (GCash)</span>
+                            </a>
+                            <a href="{{ url_for('orders.index') }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-truck-fast"></i>
+                                <span class="btn-label-desktop ms-1">My Orders</span>
+                            </a>
+                        {% elif current_user.is_rider() %}
+                            <a href="{{ url_for('orders.index') }}" class="btn btn-sm btn-primary">
+                                <i class="fa-solid fa-motorcycle"></i>
+                                <span class="btn-label-desktop ms-1">My Deliveries</span>
+                            </a>
+                        {% elif current_user.is_inventory_personnel() %}
+                            <a href="{{ url_for('inventory.index') }}" class="btn btn-sm btn-primary">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                                <span class="btn-label-desktop ms-1">Inventory</span>
+                            </a>
+                            <a href="{{ url_for('inventory.logs') }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-clipboard-list"></i>
+                                <span class="btn-label-desktop ms-1">Stock Logs</span>
+                            </a>
+                        {% else %}
+                            {% if current_user.can_access_pos() %}
+                            <a href="{{ url_for('pos.index') }}" class="btn btn-sm btn-primary">
+                                <i class="fa-solid fa-cash-register"></i>
+                                <span class="btn-label-desktop ms-1">POS Register</span>
+                            </a>
+                            {% endif %}
 
-                    <a href="{{ url_for('orders.create') }}" class="btn btn-sm btn-outline-primary">
-                        <i class="fa-solid fa-plus me-1"></i> Delivery Order
-                    </a>
+                            {% if current_user.can_create_delivery_order() %}
+                            <a href="{{ url_for('orders.create') }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fa-solid fa-plus"></i>
+                                <span class="btn-label-desktop ms-1">Delivery Order</span>
+                            </a>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
                 </div>
             </header>
 
@@ -214,11 +372,11 @@
 
             <!-- Page Footer -->
             <footer class="bg-white border-top py-3 px-4 text-center text-muted small">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-center">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-1">
                     <div>
                         <strong>{{ station_name }}</strong> &bull; {{ station_subtitle }}
                     </div>
-                    <div class="mt-2 mt-md-0 font-mono">
+                    <div class="font-mono">
                         {{ station_contact }}
                     </div>
                 </div>

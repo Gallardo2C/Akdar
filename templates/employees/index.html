@@ -12,7 +12,7 @@
                 <i class="fa-solid fa-users"></i>
             </div>
             <div>
-                <div class="stat-label">Total Staff & Users</div>
+                <div class="stat-label">Total Users &amp; Accounts</div>
                 <div class="stat-value">{{ total_users }}</div>
             </div>
         </div>
@@ -56,28 +56,35 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3">
         <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-            <form method="GET" action="{{ url_for('employees.index') }}" class="d-flex flex-wrap align-items-center gap-2">
-                <div class="input-group input-group-sm" style="min-width: 220px;">
-                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text" name="search" class="form-control" placeholder="Search staff name or username..." value="{{ search }}">
+            <form method="GET" action="{{ url_for('employees.index') }}" class="row g-2 align-items-center flex-grow-1">
+                <div class="col-12 col-sm-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text" name="search" class="form-control" placeholder="Search name or username..." value="{{ search }}">
+                    </div>
                 </div>
 
-                <select name="role" class="form-select form-select-sm" style="width: 160px;" onchange="this.form.submit()">
-                    <option value="all" {% if selected_role == 'all' %}selected{% endif %}>All Roles</option>
-                    <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Administrator</option>
-                    <option value="cashier" {% if selected_role == 'cashier' %}selected{% endif %}>Cashier (POS)</option>
-                    <option value="staff" {% if selected_role == 'staff' %}selected{% endif %}>Station Staff</option>
-                    <option value="rider" {% if selected_role == 'rider' %}selected{% endif %}>Delivery Rider</option>
-                </select>
+                <div class="col-7 col-sm-4">
+                    <select name="role" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="all" {% if selected_role == 'all' %}selected{% endif %}>All Roles</option>
+                        <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Administrator</option>
+                        <option value="cashier" {% if selected_role == 'cashier' %}selected{% endif %}>Cashier (POS)</option>
+                        <option value="inventory_personnel" {% if selected_role == 'inventory_personnel' %}selected{% endif %}>Inventory Personnel</option>
+                        <option value="rider" {% if selected_role == 'rider' %}selected{% endif %}>Delivery Personnel</option>
+                        <option value="customer" {% if selected_role == 'customer' %}selected{% endif %}>Customer</option>
+                    </select>
+                </div>
 
-                <button type="submit" class="btn btn-sm btn-light border">Filter</button>
-                {% if search or selected_role != 'all' %}
-                <a href="{{ url_for('employees.index') }}" class="btn btn-sm btn-link text-decoration-none">Reset</a>
-                {% endif %}
+                <div class="col-5 col-sm-3 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-light border">Filter</button>
+                    {% if search or selected_role != 'all' %}
+                    <a href="{{ url_for('employees.index') }}" class="btn btn-sm btn-link text-decoration-none">Reset</a>
+                    {% endif %}
+                </div>
             </form>
 
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
-                <i class="fa-solid fa-user-plus me-1"></i> Add New Employee
+            <button type="button" class="btn btn-sm btn-primary flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+                <i class="fa-solid fa-user-plus me-1"></i> Add New User
             </button>
         </div>
     </div>
@@ -93,12 +100,12 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>User</th>
                     <th>Username</th>
-                    <th>Role & Permissions</th>
+                    <th>Role &amp; Permissions</th>
                     <th>Contact Phone</th>
                     <th>Status</th>
                     <th>Date Added</th>
@@ -108,8 +115,8 @@
             <tbody>
                 {% for u in users %}
                 <tr>
-                    <td>
-                        <div class="d-flex align-items-center">
+                    <td data-label="User">
+                        <div class="d-flex align-items-center justify-content-end justify-content-md-start">
                             <div class="avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2 font-mono" style="width: 34px; height: 34px; font-weight: 700;">
                                 {{ u.full_name[0] }}
                             </div>
@@ -121,8 +128,8 @@
                             </div>
                         </div>
                     </td>
-                    <td class="font-mono text-muted">@{{ u.username }}</td>
-                    <td>
+                    <td data-label="Username" class="font-mono text-muted">@{{ u.username }}</td>
+                    <td data-label="Role">
                         {% if u.role == 'admin' %}
                             <span class="badge bg-dark text-white border font-mono">
                                 <i class="fa-solid fa-shield-halved me-1 text-warning"></i> Administrator
@@ -133,24 +140,32 @@
                             </span>
                         {% elif u.role == 'rider' %}
                             <span class="badge bg-info-subtle text-info border border-info-subtle font-mono">
-                                <i class="fa-solid fa-motorcycle me-1"></i> Delivery Rider
+                                <i class="fa-solid fa-motorcycle me-1"></i> Delivery Personnel
+                            </span>
+                        {% elif u.role == 'customer' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle font-mono">
+                                <i class="fa-solid fa-cart-shopping me-1"></i> Customer
+                            </span>
+                        {% elif u.role == 'inventory_personnel' %}
+                            <span class="badge bg-secondary-subtle text-secondary border font-mono">
+                                <i class="fa-solid fa-boxes-stacked me-1"></i> Inventory Personnel
                             </span>
                         {% else %}
                             <span class="badge bg-secondary-subtle text-secondary border font-mono">
-                                <i class="fa-solid fa-user-gear me-1"></i> Station Staff
+                                <i class="fa-solid fa-user-gear me-1"></i> {{ u.role }}
                             </span>
                         {% endif %}
                     </td>
-                    <td class="font-mono">{{ u.phone or '—' }}</td>
-                    <td>
+                    <td data-label="Phone" class="font-mono">{{ u.phone or '—' }}</td>
+                    <td data-label="Status">
                         {% if u.is_active %}
                             <span class="badge bg-success-subtle text-success border border-success-subtle font-mono">Active</span>
                         {% else %}
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle font-mono">Disabled</span>
                         {% endif %}
                     </td>
-                    <td class="small text-muted font-mono">{{ u.created_at | format_d }}</td>
-                    <td class="text-end">
+                    <td data-label="Date Added" class="small text-muted font-mono">{{ u.created_at | format_d }}</td>
+                    <td data-label="Actions" class="text-end">
                         <div class="btn-group btn-group-sm">
                             <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}" title="Edit Details">
                                 <i class="fa-solid fa-user-pen"></i>
@@ -188,8 +203,9 @@
                                             <select name="role" class="form-select">
                                                 <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Administrator</option>
                                                 <option value="cashier" {% if u.role == 'cashier' %}selected{% endif %}>Cashier (POS)</option>
-                                                <option value="staff" {% if u.role == 'staff' %}selected{% endif %}>Station Staff</option>
-                                                <option value="rider" {% if u.role == 'rider' %}selected{% endif %}>Delivery Rider</option>
+                                                <option value="inventory_personnel" {% if u.role == 'inventory_personnel' %}selected{% endif %}>Inventory Personnel</option>
+                                                <option value="rider" {% if u.role == 'rider' %}selected{% endif %}>Delivery Personnel</option>
+                                                <option value="customer" {% if u.role == 'customer' %}selected{% endif %}>Customer</option>
                                             </select>
                                         </div>
                                         <div class="col-6">
@@ -265,7 +281,7 @@
                 <div class="modal-body p-4">
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Username *</label>
-                        <input type="text" name="username" class="form-control font-mono" placeholder="e.g. cashier2, staff_anna" required>
+                        <input type="text" name="username" class="form-control font-mono" placeholder="e.g. cashier2, inv_anna" required>
                         <small class="text-muted">Unique login handle</small>
                     </div>
                     <div class="mb-3">
@@ -276,9 +292,10 @@
                         <div class="col-6">
                             <label class="form-label small fw-semibold">Assigned Role *</label>
                             <select name="role" class="form-select">
-                                <option value="cashier" selected>Cashier (POS & Counter)</option>
-                                <option value="staff">Station Staff (Refills & Ops)</option>
-                                <option value="rider">Delivery Rider (Logistics)</option>
+                                <option value="cashier" selected>Cashier (POS &amp; Counter)</option>
+                                <option value="inventory_personnel">Inventory Personnel (Stock &amp; Refills)</option>
+                                <option value="rider">Delivery Personnel (Logistics)</option>
+                                <option value="customer">Customer (Online Portal)</option>
                                 <option value="admin">Administrator (Full Access)</option>
                             </select>
                         </div>

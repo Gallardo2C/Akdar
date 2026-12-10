@@ -1,12 +1,12 @@
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
 from models import db, Customer, Order, Payment
-from routes.auth import login_required
+from routes.auth import login_required, role_required, admin_required
 
 customers_bp = Blueprint('customers', __name__)
 
 @customers_bp.route('/')
-@login_required
+@role_required('admin', 'cashier')
 def index():
     query = Customer.query.filter_by(is_active=True)
     
@@ -59,7 +59,7 @@ def index():
     )
 
 @customers_bp.route('/create', methods=['GET', 'POST'])
-@login_required
+@role_required('admin', 'cashier')
 def create():
     barangays = current_app.config.get('MINGLANILLA_BARANGAYS', [])
     
@@ -96,7 +96,7 @@ def create():
     return render_template('customers/form.html', barangays=barangays, customer=None)
 
 @customers_bp.route('/<int:id>')
-@login_required
+@role_required('admin', 'cashier')
 def view(id):
     customer = Customer.query.get_or_404(id)
     orders = Order.query.filter_by(customer_id=customer.id).order_by(Order.created_at.desc()).all()
@@ -121,7 +121,7 @@ def view(id):
     )
 
 @customers_bp.route('/<int:id>/edit', methods=['GET', 'POST'])
-@login_required
+@role_required('admin', 'cashier')
 def edit(id):
     customer = Customer.query.get_or_404(id)
     barangays = current_app.config.get('MINGLANILLA_BARANGAYS', [])
@@ -146,7 +146,7 @@ def edit(id):
     return render_template('customers/form.html', barangays=barangays, customer=customer)
 
 @customers_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
+@admin_required
 def delete(id):
     customer = Customer.query.get_or_404(id)
     customer.is_active = False

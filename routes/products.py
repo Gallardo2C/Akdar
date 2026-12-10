@@ -1,18 +1,28 @@
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from models import db, Product, InventoryItem
-from routes.auth import login_required, staff_required
+from routes.auth import login_required, admin_required, role_required, get_current_user
 
 products_bp = Blueprint('products', __name__)
 
 @products_bp.route('/')
-@login_required
+@role_required('admin', 'cashier', 'inventory_personnel', 'customer')
 def index():
+    user = get_current_user()
     query = Product.query
-    
+
     category = request.args.get('category', '').strip()
     search = request.args.get('search', '').strip()
     status = request.args.get('status', '').strip()
+
+    if user.role == 'customer':
+        # Customers only see active products in the catalog
+        query = query.filter(Product.is_active == True)
+        status = 'active'
+    elif status == 'active':
+        query = query.filter(Product.is_active == True)
+    elif status == 'inactive':
+        query = query.filter(Product.is_active == False)
 
     if category and category != 'all':
         query = query.filter(Product.category == category)
@@ -23,11 +33,6 @@ def index():
             (Product.name.ilike(search_filter)) |
             (Product.code.ilike(search_filter))
         )
-
-    if status == 'active':
-        query = query.filter(Product.is_active == True)
-    elif status == 'inactive':
-        query = query.filter(Product.is_active == False)
 
     products = query.order_by(Product.name.asc()).all()
     categories = ['Refill', 'New Container', 'Bottled Water', 'Supply']
@@ -48,8 +53,7 @@ def index():
     )
 
 @products_bp.route('/create', methods=['GET', 'POST'])
-@login_required
-@staff_required
+@admin_required
 def create():
     if request.method == 'POST':
         code = request.form.get('code', '').strip().upper()
@@ -88,8 +92,7 @@ def create():
     return redirect(url_for('products.index'))
 
 @products_bp.route('/<int:id>/edit', methods=['POST'])
-@login_required
-@staff_required
+@admin_required
 def edit(id):
     product = Product.query.get_or_404(id)
     
@@ -116,8 +119,7 @@ def edit(id):
     return redirect(url_for('products.index'))
 
 @products_bp.route('/<int:id>/toggle-status', methods=['POST'])
-@login_required
-@staff_required
+@admin_required
 def toggle_status(id):
     product = Product.query.get_or_404(id)
     product.is_active = not product.is_active

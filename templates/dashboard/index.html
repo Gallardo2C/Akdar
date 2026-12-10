@@ -95,21 +95,21 @@
     </div>
     <div class="card-body p-3">
         <div class="row align-items-center text-center g-3">
-            <div class="col-6 col-md-3 border-end">
+            <div class="col-6 col-md-3 border-end-md">
                 <div class="text-muted small fw-semibold text-uppercase font-mono">Filled Ready (Station)</div>
                 <div class="h3 mb-0 fw-bold text-primary font-mono">
                     <i class="fa-solid fa-bottle-water me-1"></i> {{ total_filled }}
                 </div>
                 <small class="text-muted font-mono">Round: {{ round_container.filled_stock if round_container else 0 }} | Slim: {{ slim_container.filled_stock if slim_container else 0 }}</small>
             </div>
-            <div class="col-6 col-md-3 border-end">
+            <div class="col-6 col-md-3 border-end-md">
                 <div class="text-muted small fw-semibold text-uppercase font-mono">Empty (To Refill)</div>
                 <div class="h3 mb-0 fw-bold text-secondary font-mono">
                     <i class="fa-solid fa-recycle me-1"></i> {{ total_empty }}
                 </div>
                 <small class="text-muted font-mono">Round: {{ round_container.empty_stock if round_container else 0 }} | Slim: {{ slim_container.empty_stock if slim_container else 0 }}</small>
             </div>
-            <div class="col-6 col-md-3 border-end">
+            <div class="col-6 col-md-3 border-end-md">
                 <div class="text-muted small fw-semibold text-uppercase font-mono">In Circulation (Customers)</div>
                 <div class="h3 mb-0 fw-bold text-info font-mono">
                     <i class="fa-solid fa-users-line me-1"></i> {{ total_loaned }}
@@ -139,7 +139,7 @@
                 <span class="badge bg-light text-primary border font-mono">Real-Time Data</span>
             </div>
             <div class="card-body p-3">
-                <div style="height: 270px; width: 100%;">
+                <div class="chart-container-responsive">
                     <canvas id="trendChart"></canvas>
                 </div>
             </div>
@@ -208,7 +208,7 @@
         </a>
     </div>
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>Reference</th>
@@ -226,12 +226,12 @@
                 {% if recent_transactions %}
                     {% for o in recent_transactions %}
                     <tr>
-                        <td class="font-mono fw-bold text-primary">
+                        <td data-label="Reference" class="font-mono fw-bold text-primary">
                             <a href="{{ url_for('orders.view', id=o.id) }}" class="text-decoration-none">
                                 {{ o.order_number }}
                             </a>
                         </td>
-                        <td>
+                        <td data-label="Type">
                             {% if o.order_type == 'Walk-in' %}
                                 <span class="badge badge-walkin font-mono">
                                     <i class="fa-solid fa-store me-1"></i> Walk-in POS
@@ -242,19 +242,19 @@
                                 </span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Customer">
                             <div class="fw-semibold text-dark">{{ o.display_customer_name }}</div>
                             <small class="text-muted">{{ o.barangay }}</small>
                         </td>
-                        <td>
+                        <td data-label="Items">
                             <small class="text-muted">
                                 {% for item in o.items %}
                                     {{ item.product_name }} &times; {{ item.quantity }}{% if not loop.last %}, {% endif %}
                                 {% endfor %}
                             </small>
                         </td>
-                        <td class="font-mono fw-bold text-dark">{{ o.total_amount | php }}</td>
-                        <td>
+                        <td data-label="Total" class="font-mono fw-bold text-dark">{{ o.total_amount | php }}</td>
+                        <td data-label="Status">
                             {% if o.delivery_status in ['Delivered', 'Completed'] %}
                                 <span class="badge badge-completed font-mono">Completed</span>
                             {% elif o.delivery_status == 'Dispatched' %}
@@ -265,17 +265,21 @@
                                 <span class="badge badge-pending font-mono">Pending</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Payment">
                             {% if o.payment_status == 'Paid' %}
                                 <span class="badge badge-paid font-mono">Paid</span>
                             {% elif o.payment_status == 'Partial' %}
                                 <span class="badge badge-partial font-mono">Partial</span>
+                            {% elif o.payment_status == 'Pending' %}
+                                <span class="badge badge-pending font-mono">Pending</span>
+                            {% elif o.payment_status == 'Failed' %}
+                                <span class="badge badge-cancelled font-mono">Failed</span>
                             {% else %}
                                 <span class="badge badge-unpaid font-mono">Unpaid</span>
                             {% endif %}
                         </td>
-                        <td class="small text-muted font-mono">{{ o.created_at | format_dt('%b %d %I:%M %p') }}</td>
-                        <td class="text-end">
+                        <td data-label="Time" class="small text-muted font-mono">{{ o.created_at | format_dt('%b %d %I:%M %p') }}</td>
+                        <td data-label="Receipt" class="text-end">
                             <a href="{% if o.order_type == 'Walk-in' %}{{ url_for('pos.receipt', id=o.id) }}{% else %}{{ url_for('orders.receipt', id=o.id) }}{% endif %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Print Receipt">
                                 <i class="fa-solid fa-print"></i>
                             </a>

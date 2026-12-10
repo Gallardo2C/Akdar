@@ -65,6 +65,22 @@
                         <small class="text-muted">Thank you message and store advisory printed at the bottom of receipts</small>
                     </div>
 
+                    <!-- GCash Merchant Configuration -->
+                    <h6 class="fw-bold text-primary small text-uppercase mb-3 pb-2 border-bottom">
+                        <i class="fa-solid fa-mobile-screen-button me-1"></i> GCash Online Payment Configuration (GCash Only)
+                    </h6>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">GCash Merchant Display Name *</label>
+                            <input type="text" name="gcash_merchant_name" class="form-control" value="{{ gcash_merchant_name }}" required>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Official GCash Receiving Number *</label>
+                            <input type="text" name="gcash_account_number" class="form-control font-mono" value="{{ gcash_account_number }}" required>
+                        </div>
+                    </div>
+
                     <!-- Operational Defaults -->
                     <h6 class="fw-bold text-primary small text-uppercase mb-3 pb-2 border-bottom">
                         <i class="fa-solid fa-boxes-stacked me-1"></i> Inventory Alert Thresholds

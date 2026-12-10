@@ -16,6 +16,8 @@ def index():
     receipt_header = SystemSetting.get_setting('receipt_header', 'WATER REFILLING SYSTEM')
     receipt_footer = SystemSetting.get_setting('receipt_footer', 'Thank you for your business! Clean, pure, and safe water every day.')
     reorder_threshold = SystemSetting.get_setting('reorder_threshold_default', '20')
+    gcash_merchant_name = SystemSetting.get_setting('gcash_merchant_name', current_app.config.get('GCASH_MERCHANT_NAME', 'Water Refilling System'))
+    gcash_account_number = SystemSetting.get_setting('gcash_account_number', current_app.config.get('GCASH_MERCHANT_NUMBER', '0917-555-9283'))
 
     all_settings = SystemSetting.query.order_by(SystemSetting.key.asc()).all()
 
@@ -29,6 +31,8 @@ def index():
         receipt_header=receipt_header,
         receipt_footer=receipt_footer,
         reorder_threshold=reorder_threshold,
+        gcash_merchant_name=gcash_merchant_name,
+        gcash_account_number=gcash_account_number,
         all_settings=all_settings
     )
 
@@ -45,6 +49,8 @@ def update():
         ('receipt_header', request.form.get('receipt_header', 'WATER REFILLING SYSTEM').strip(), 'Printed Receipt Header Title'),
         ('receipt_footer', request.form.get('receipt_footer', '').strip(), 'Printed Receipt Footer Note'),
         ('reorder_threshold_default', request.form.get('reorder_threshold_default', '20').strip(), 'Default container low-stock threshold alert level'),
+        ('gcash_merchant_name', request.form.get('gcash_merchant_name', 'Water Refilling System').strip(), 'Official GCash Merchant Display Name'),
+        ('gcash_account_number', request.form.get('gcash_account_number', '0917-555-9283').strip(), 'Official Station GCash Receiving Number'),
     ]
 
     for key, val, desc in fields:

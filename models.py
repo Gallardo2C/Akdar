@@ -12,14 +12,16 @@ class User(db.Model):
     username = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(128), nullable=False)
     full_name = db.Column(db.String(100), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default='staff')  # 'admin', 'cashier', 'staff', 'rider'
+    role = db.Column(db.String(20), nullable=False, default='inventory_personnel')  # 'admin', 'cashier', 'inventory_personnel', 'rider', 'customer'
     phone = db.Column(db.String(20), nullable=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey('customers.id'), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     orders_created = db.relationship('Order', foreign_keys='Order.created_by', backref='creator', lazy=True)
     orders_assigned = db.relationship('Order', foreign_keys='Order.assigned_staff_id', backref='rider', lazy=True)
     payments_received = db.relationship('Payment', backref='receiver', lazy=True)
+    customer_profile = db.relationship('Customer', foreign_keys=[customer_id], backref='user_account', uselist=False)
     
     def set_password(self, password):
         self.password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
@@ -31,7 +33,19 @@ class User(db.Model):
         return self.role == 'admin'
 
     def is_cashier(self):
-        return self.role in ['cashier', 'admin', 'staff']
+        return self.role in ['cashier', 'admin']
+
+    def is_inventory_personnel(self):
+        return self.role == 'inventory_personnel'
+
+    def is_rider(self):
+        return self.role == 'rider'
+
+    def is_customer(self):
+        return self.role == 'customer'
+
+    def can_access_dashboard(self):
+        return self.role == 'admin'
 
     def can_manage_employees(self):
         return self.role == 'admin'
@@ -40,10 +54,37 @@ class User(db.Model):
         return self.role == 'admin'
 
     def can_manage_products(self):
-        return self.role in ['admin', 'staff']
+        return self.role == 'admin'
+
+    def can_view_products(self):
+        return self.role in ['admin', 'cashier', 'inventory_personnel', 'customer']
 
     def can_access_pos(self):
-        return self.role in ['cashier', 'admin', 'staff']
+        return self.role in ['cashier', 'admin']
+
+    def can_manage_customers(self):
+        return self.role in ['admin', 'cashier']
+
+    def can_manage_payments(self):
+        return self.role in ['admin', 'cashier']
+
+    def can_manage_inventory(self):
+        return self.role in ['admin', 'inventory_personnel']
+
+    def can_view_inventory_reports(self):
+        return self.role in ['admin', 'inventory_personnel']
+
+    def can_view_reports(self):
+        return self.role == 'admin'
+
+    def can_create_delivery_order(self):
+        return self.role in ['admin', 'cashier']
+
+    def can_manage_deliveries(self):
+        return self.role in ['admin', 'rider']
+
+    def can_place_online_order(self):
+        return self.role in ['customer', 'admin']
 
     def __repr__(self):
         return f"<User {self.username} ({self.role})>"
@@ -137,6 +178,7 @@ class Order(db.Model):
     customer_id = db.Column(db.Integer, db.ForeignKey('customers.id'), nullable=False)
     
     order_type = db.Column(db.String(25), default='Delivery') # 'Delivery' or 'Walk-in'
+    order_source = db.Column(db.String(20), default='Station') # 'Station', 'POS', 'Online'
     
     delivery_address = db.Column(db.String(250), nullable=False)
     barangay = db.Column(db.String(80), nullable=False)
@@ -236,13 +278,19 @@ class Payment(db.Model):
     order_id = db.Column(db.Integer, db.ForeignKey('orders.id'), nullable=True)
     
     amount = db.Column(db.Float, nullable=False)
-    payment_method = db.Column(db.String(50), default='Cash') # Cash, GCash, Bank Transfer, Cash on Delivery
+    payment_method = db.Column(db.String(50), default='Cash') # Cash, GCash, Cash on Delivery, Cash at Counter
+    payment_status = db.Column(db.String(20), default='Paid') # Pending, Paid, Failed
+    gateway_transaction_id = db.Column(db.String(64), unique=True, nullable=True)
+    gcash_mobile_number = db.Column(db.String(20), nullable=True)
+    verification_token = db.Column(db.String(128), nullable=True)
+    verified_at = db.Column(db.DateTime, nullable=True)
     payment_date = db.Column(db.DateTime, default=datetime.utcnow)
     reference_no = db.Column(db.String(50), nullable=True)
     notes = db.Column(db.String(250), nullable=True)
     
     received_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def __repr__(self):
         return f"<Payment {self.payment_number} - P{self.amount:.2f}>"
@@ -335,43 +383,77 @@ class SystemSetting(db.Model):
         return record
 
 
+def migrate_database_schema(app):
+    """
+    Safely adds any missing columns/indexes to existing SQLite or PostgreSQL tables
+    before ORM queries execute, without dropping or overwriting existing data.
+    """
+    from sqlalchemy import inspect, text
+
+    try:
+        inspector = inspect(db.engine)
+        dialect = db.engine.dialect.name
+        is_pg = dialect.startswith('postgresql')
+        float_type = "DOUBLE PRECISION" if is_pg else "FLOAT"
+        dt_type = "TIMESTAMP" if is_pg else "DATETIME"
+        existing_tables = set(inspector.get_table_names())
+
+        with db.engine.begin() as conn:
+            if 'orders' in existing_tables:
+                order_cols = {col['name'] for col in inspector.get_columns('orders')}
+                new_order_cols = [
+                    ("order_type", "VARCHAR(25) DEFAULT 'Delivery'"),
+                    ("order_source", "VARCHAR(20) DEFAULT 'Station'"),
+                    ("discount", f"{float_type} DEFAULT 0.0"),
+                    ("amount_received", f"{float_type} DEFAULT 0.0"),
+                    ("change_given", f"{float_type} DEFAULT 0.0"),
+                    ("walk_in_customer_name", "VARCHAR(120) DEFAULT NULL"),
+                ]
+                for col_name, col_type in new_order_cols:
+                    if col_name not in order_cols:
+                        conn.execute(text(f"ALTER TABLE orders ADD COLUMN {col_name} {col_type};"))
+
+            if 'users' in existing_tables:
+                user_cols = {col['name'] for col in inspector.get_columns('users')}
+                if "customer_id" not in user_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN customer_id INTEGER DEFAULT NULL;"))
+                conn.execute(text("UPDATE users SET role = 'inventory_personnel' WHERE role = 'staff';"))
+
+            if 'payments' in existing_tables:
+                payment_cols = {col['name'] for col in inspector.get_columns('payments')}
+                new_payment_cols = [
+                    ("payment_status", "VARCHAR(20) DEFAULT 'Paid'"),
+                    ("gateway_transaction_id", "VARCHAR(64) DEFAULT NULL"),
+                    ("gcash_mobile_number", "VARCHAR(20) DEFAULT NULL"),
+                    ("verification_token", "VARCHAR(128) DEFAULT NULL"),
+                    ("verified_at", f"{dt_type} DEFAULT NULL"),
+                    ("updated_at", f"{dt_type} DEFAULT NULL"),
+                ]
+                for col_name, col_type in new_payment_cols:
+                    if col_name not in payment_cols:
+                        conn.execute(text(f"ALTER TABLE payments ADD COLUMN {col_name} {col_type};"))
+
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_payments_gateway_txn_id ON payments (gateway_transaction_id);"))
+                conn.execute(text("UPDATE payments SET payment_status = 'Paid' WHERE payment_status IS NULL;"))
+    except Exception as e:
+        print(f"Migration notice: {e}")
+
+
 def init_and_migrate_database(app):
     """
     Ensures new schema columns and required base records are present
     without breaking or dropping any existing tables or relationships.
     """
-    import sqlite3
     with app.app_context():
         db.create_all()
+        migrate_database_schema(app)
 
-        # Database migrations for SQLite
-        db_uri = app.config.get('SQLALCHEMY_DATABASE_URI', '')
-        if 'sqlite:///' in db_uri:
-            db_path = db_uri.replace('sqlite:///', '')
-            try:
-                conn = sqlite3.connect(db_path)
-                cursor = conn.cursor()
-
-                # Check columns in 'orders' table
-                cursor.execute("PRAGMA table_info(orders);")
-                columns = [info[1] for info in cursor.fetchall()]
-
-                new_order_cols = [
-                    ("order_type", "VARCHAR(25) DEFAULT 'Delivery'"),
-                    ("discount", "FLOAT DEFAULT 0.0"),
-                    ("amount_received", "FLOAT DEFAULT 0.0"),
-                    ("change_given", "FLOAT DEFAULT 0.0"),
-                    ("walk_in_customer_name", "VARCHAR(120) DEFAULT NULL"),
-                ]
-
-                for col_name, col_type in new_order_cols:
-                    if col_name not in columns:
-                        cursor.execute(f"ALTER TABLE orders ADD COLUMN {col_name} {col_type};")
-
-                conn.commit()
-                conn.close()
-            except Exception as e:
-                print(f"Migration notice: {e}")
+        # Ensure any legacy 'staff' role accounts are migrated to 'inventory_personnel'
+        legacy_staff_users = User.query.filter_by(role='staff').all()
+        if legacy_staff_users:
+            for u in legacy_staff_users:
+                u.role = 'inventory_personnel'
+            db.session.commit()
 
         # Ensure default Walk-in Customer exists for instant physical transactions
         walkin = Customer.query.filter_by(customer_type='Walk-in').first()
@@ -402,6 +484,42 @@ def init_and_migrate_database(app):
             db.session.add(cashier_user)
             db.session.commit()
 
+        # Ensure Customer portal demo account exists and is linked to a Customer profile
+        demo_customer_user = User.query.filter_by(username='customer').first()
+        if not demo_customer_user:
+            linked_cust = Customer.query.filter_by(name='Maria Elena Santos').first()
+            if not linked_cust:
+                linked_cust = Customer.query.filter(Customer.customer_type != 'Walk-in', Customer.is_active == True).first()
+            if not linked_cust:
+                linked_cust = Customer(
+                    name='Maria Elena Santos',
+                    customer_type='Household',
+                    contact_number='0933-444-5566',
+                    barangay='Linao',
+                    purok_street='Sitio Riverside, Block 4 Lot 12',
+                    landmark_notes='Near Linao Barangay Hall, yellow bungalow',
+                    outstanding_balance=0.0,
+                    gallons_on_hand=2
+                )
+                db.session.add(linked_cust)
+                db.session.flush()
+
+            demo_customer_user = User(
+                username='customer',
+                full_name=linked_cust.name,
+                role='customer',
+                phone=linked_cust.contact_number,
+                customer_id=linked_cust.id
+            )
+            demo_customer_user.set_password('customer123')
+            db.session.add(demo_customer_user)
+            db.session.commit()
+        elif demo_customer_user.role == 'customer' and not demo_customer_user.customer_id:
+            linked_cust = Customer.query.filter_by(name=demo_customer_user.full_name).first()
+            if linked_cust:
+                demo_customer_user.customer_id = linked_cust.id
+                db.session.commit()
+
         # Ensure initial System Settings exist
         default_settings = [
             ('station_name', 'Water Refilling System', 'Business Display Name'),
@@ -412,6 +530,8 @@ def init_and_migrate_database(app):
             ('receipt_header', 'WATER REFILLING SYSTEM', 'Printed Receipt Header Title'),
             ('receipt_footer', 'Thank you for your business! Clean, pure, and safe water every day.', 'Printed Receipt Footer Note'),
             ('reorder_threshold_default', '20', 'Default container low-stock threshold alert level'),
+            ('gcash_merchant_name', 'Water Refilling System', 'Official GCash Merchant Display Name'),
+            ('gcash_account_number', '0917-555-9283', 'Official Station GCash Receiving Number'),
         ]
 
         for k, v, d in default_settings:

@@ -180,3 +180,72 @@
     </div>
 </form>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const custSelect = document.getElementById('customer_id');
+    const addrInput = document.getElementById('delivery_address');
+    const bgySelect = document.getElementById('barangay');
+    const phoneInput = document.getElementById('contact_number');
+
+    function syncCustomerFields() {
+        const opt = custSelect.options[custSelect.selectedIndex];
+        if (!opt || !opt.value) return;
+        if (opt.dataset.address) addrInput.value = opt.dataset.address;
+        if (opt.dataset.barangay) bgySelect.value = opt.dataset.barangay;
+        if (opt.dataset.phone) phoneInput.value = opt.dataset.phone;
+    }
+
+    if (custSelect) {
+        custSelect.addEventListener('change', syncCustomerFields);
+        if (custSelect.value) syncCustomerFields();
+    }
+
+    const tbody = document.querySelector('#order-items-table tbody');
+    const addBtn = document.getElementById('btn-add-item');
+
+    function recalcOrderSummary() {
+        let total = 0;
+        let containers = 0;
+        tbody.querySelectorAll('tr.item-row').forEach(row => {
+            const sel = row.querySelector('.product-select');
+            const qtyInput = row.querySelector('.quantity-input');
+            const subCell = row.querySelector('.item-subtotal');
+            const opt = sel.options[sel.selectedIndex];
+            const price = parseFloat(opt.dataset.price || 0);
+            const isContainer = opt.dataset.isContainer === 'true';
+            const qty = Math.max(1, parseInt(qtyInput.value || 1, 10));
+            const sub = price * qty;
+            subCell.textContent = `₱${sub.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            total += sub;
+            if (isContainer) containers += qty;
+        });
+        document.getElementById('summary-total-containers').textContent = containers;
+        document.getElementById('summary-total-amount').textContent = `₱${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    tbody.addEventListener('change', recalcOrderSummary);
+    tbody.addEventListener('input', recalcOrderSummary);
+    tbody.addEventListener('click', function(e) {
+        const btn = e.target.closest('.btn-remove-row');
+        if (btn && tbody.querySelectorAll('tr.item-row').length > 1) {
+            btn.closest('tr.item-row').remove();
+            recalcOrderSummary();
+        }
+    });
+
+    if (addBtn) {
+        addBtn.addEventListener('click', function() {
+            const firstRow = tbody.querySelector('tr.item-row');
+            const clone = firstRow.cloneNode(true);
+            clone.querySelector('.quantity-input').value = 1;
+            tbody.appendChild(clone);
+            recalcOrderSummary();
+        });
+    }
+
+    recalcOrderSummary();
+});
+</script>
+{% endblock %}

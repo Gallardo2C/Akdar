@@ -4,12 +4,12 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, render_template, request, Response, session
 from sqlalchemy import func
 from models import db, Order, OrderItem, Payment, Customer, InventoryItem, Product, User
-from routes.auth import login_required, admin_required
+from routes.auth import login_required, admin_required, inventory_personnel_required, get_current_user
 
 reports_bp = Blueprint('reports', __name__)
 
 @reports_bp.route('/')
-@login_required
+@admin_required
 def index():
     today = date.today()
     preset = request.args.get('preset', 'month') # today, week, month, year, custom
@@ -59,8 +59,12 @@ def index():
     total_gallons_delivered = sum(o.containers_delivered for o in completed_orders)
     total_empties_collected = sum(o.empty_containers_returned for o in completed_orders)
 
-    # Actual payments collected within period
-    period_payments = Payment.query.filter(Payment.payment_date >= start_dt, Payment.payment_date <= end_dt).all()
+    # Actual confirmed Paid payments collected within period
+    period_payments = Payment.query.filter(
+        Payment.payment_status == 'Paid',
+        Payment.payment_date >= start_dt,
+        Payment.payment_date <= end_dt
+    ).all()
     total_payments_collected = sum(p.amount for p in period_payments)
 
     # Best-selling products during this period
@@ -137,11 +141,15 @@ def index():
     )
 
 @reports_bp.route('/gallon-audit')
-@login_required
+@inventory_personnel_required
 def gallon_audit():
+    user = get_current_user()
     containers = InventoryItem.query.filter_by(category='Container').all()
-    customers_with_gallons = Customer.query.filter(Customer.gallons_on_hand > 0).order_by(Customer.gallons_on_hand.desc()).all()
-    total_gallons_with_customers = sum(c.gallons_on_hand for c in customers_with_gallons)
+    customers_with_gallons = []
+    total_gallons_with_customers = sum(c.loaned_stock for c in containers)
+    if user.is_admin():
+        customers_with_gallons = Customer.query.filter(Customer.gallons_on_hand > 0).order_by(Customer.gallons_on_hand.desc()).all()
+        total_gallons_with_customers = sum(c.gallons_on_hand for c in customers_with_gallons)
 
     return render_template(
         'reports/gallon_audit.html',
@@ -151,7 +159,7 @@ def gallon_audit():
     )
 
 @reports_bp.route('/export-sales')
-@login_required
+@admin_required
 def export_sales():
     orders = Order.query.order_by(Order.created_at.desc()).all()
 

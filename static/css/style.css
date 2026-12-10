@@ -1081,14 +1081,98 @@ body {
 }
 
 /* ==========================================================================
-   Responsiveness (Tablets & Mobile)
+   GCash Exclusive Online Payment & Status Badges
    ========================================================================== */
+:root {
+    --gcash-blue: #007dfe;
+    --gcash-dark: #0057b8;
+    --gcash-light: #eff6ff;
+}
+
+.gcash-badge {
+    background-color: var(--gcash-blue);
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.72rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    letter-spacing: 0.03em;
+}
+
+.gcash-panel {
+    background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%);
+    border: 1.5px solid #93c5fd;
+    border-radius: 10px;
+}
+
+.gcash-header-banner {
+    background: linear-gradient(135deg, #007dfe 0%, #0052cc 100%);
+    color: #ffffff;
+}
+
+.badge-status {
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 1px solid transparent;
+}
+
+.badge-failed {
+    background-color: var(--bp-danger-bg);
+    color: #991b1b;
+    border-color: var(--bp-danger-border);
+}
+
+/* Responsive Dashboard & Inventory Dividers */
+.border-end-md {
+    border-bottom: 1px solid var(--bp-border-subtle);
+    padding-bottom: 0.75rem;
+}
+
+@media (min-width: 768px) {
+    .border-end-md {
+        border-bottom: none;
+        border-right: 1px solid var(--bp-border-subtle);
+        padding-bottom: 0;
+    }
+}
+
+.chart-container-responsive {
+    height: 270px;
+    width: 100%;
+    position: relative;
+}
+
+/* Mobile Floating POS Cart Bar */
+.pos-mobile-cart-bar {
+    display: none;
+}
+
+/* ==========================================================================
+   Responsiveness (Laptops, Tablets & Smartphones)
+   ========================================================================== */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 @media (max-width: 991.98px) {
     .sidebar {
         position: fixed;
         top: 0;
         bottom: 0;
         left: 0;
+        width: 275px;
+        max-width: 85vw;
         transform: translateX(-100%);
         z-index: 1050;
     }
@@ -1110,7 +1194,189 @@ body {
         max-height: none;
     }
 
+    .pos-cart-items {
+        max-height: none;
+    }
+
+    .pos-mobile-cart-bar {
+        display: flex;
+        position: sticky;
+        bottom: 0.75rem;
+        z-index: 990;
+        background: var(--bp-navy-900);
+        color: #ffffff;
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: var(--bp-shadow-lg);
+        margin-top: 0.75rem;
+    }
+
     .content-body {
-        padding: 1.25rem 1rem;
+        padding: 1.15rem 1rem 2rem;
+    }
+
+    .topbar {
+        padding: 0.65rem 1rem;
+        height: auto;
+        min-height: 58px;
+        gap: 0.5rem;
+    }
+
+    .topbar-heading {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .topbar-heading h5 {
+        font-size: 0.95rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .chart-container-responsive {
+        height: 220px;
+    }
+
+    .stat-card {
+        padding: 0.95rem 1rem;
+    }
+
+    .stat-value {
+        font-size: 1.35rem;
+    }
+
+    .card-header {
+        padding: 0.8rem 1rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .card-body {
+        padding: 1rem;
+    }
+
+    /* Touch-friendly minimum targets on smartphones/tablets */
+    .btn,
+    .form-control,
+    .form-select,
+    .pos-cat-btn,
+    .sidebar-nav .nav-link {
+        min-height: 40px;
+    }
+
+    .btn-sm {
+        min-height: 36px;
+    }
+
+    .pos-qty-btn {
+        width: 34px;
+        height: 34px;
+        font-size: 0.9rem;
+    }
+
+    .pos-qty-input {
+        width: 44px;
+        height: 34px;
+    }
+
+    .pos-cash-pill {
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pos-product-grid {
+        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+        gap: 0.65rem;
+    }
+
+    .pos-product-card {
+        min-height: 130px;
+        padding: 0.8rem;
+    }
+
+    /* Responsive Stacked Card Tables for Mobile Readability */
+    .table-mobile-cards thead {
+        display: none;
+    }
+
+    .table-mobile-cards tbody,
+    .table-mobile-cards tr,
+    .table-mobile-cards td {
+        display: block;
+        width: 100%;
+    }
+
+    .table-mobile-cards tbody tr {
+        background: #ffffff;
+        border: 1px solid var(--bp-card-border);
+        border-radius: 8px;
+        margin-bottom: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        box-shadow: var(--bp-shadow-xs);
+    }
+
+    .table-mobile-cards tbody td {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.4rem 0;
+        border-bottom: 1px dashed var(--bp-border-subtle);
+        text-align: right !important;
+    }
+
+    .table-mobile-cards tbody td:last-child {
+        border-bottom: none;
+        padding-top: 0.6rem;
+        justify-content: flex-end;
+    }
+
+    .table-mobile-cards tbody td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--bp-text-muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
+
+    .table-mobile-cards tbody td[colspan] {
+        display: block;
+        text-align: center !important;
+        padding: 1.5rem 0.5rem;
+    }
+
+    .table-mobile-cards tbody td[colspan]::before {
+        content: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .topbar-actions .btn-label-desktop {
+        display: none;
+    }
+
+    .pos-summary-row {
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .pos-cash-pills {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .receipt-wrapper {
+        padding: 1.15rem;
+        margin: 0.5rem auto;
     }
 }

@@ -13,7 +13,7 @@ def seed_database(app):
 
         print("Seeding database with Minglanilla Water Refilling Station data...")
 
-        # 1. Users (Owner/Admin, Cashier, Staff, Delivery Rider)
+        # 1. Users (Owner/Admin, Cashier, Inventory Personnel, Delivery Rider)
         admin = User(
             username='admin',
             full_name='Juanita Dela Cruz',
@@ -30,13 +30,13 @@ def seed_database(app):
         )
         cashier.set_password('cashier123')
 
-        staff = User(
+        inventory_personnel = User(
             username='staff',
             full_name='Mark Fernandez',
-            role='staff',
+            role='inventory_personnel',
             phone='0918-222-3344'
         )
-        staff.set_password('staff123')
+        inventory_personnel.set_password('staff123')
 
         rider = User(
             username='rider',
@@ -46,7 +46,7 @@ def seed_database(app):
         )
         rider.set_password('rider123')
 
-        db.session.add_all([admin, cashier, staff, rider])
+        db.session.add_all([admin, cashier, inventory_personnel, rider])
         db.session.commit()
 
         # 2. Products
@@ -120,7 +120,7 @@ def seed_database(app):
         # Initial Inventory Logs
         log1 = InventoryLog(item_id=inv_round.id, action_type='Stock In', quantity_change=149, notes='Initial baseline container inventory setup', performed_by=admin.id)
         log2 = InventoryLog(item_id=inv_slim.id, action_type='Stock In', quantity_change=123, notes='Initial baseline container inventory setup', performed_by=admin.id)
-        log3 = InventoryLog(item_id=inv_round.id, action_type='Production Refill', quantity_change=25, notes='Morning purified water refilling batch completed', performed_by=staff.id)
+        log3 = InventoryLog(item_id=inv_round.id, action_type='Production Refill', quantity_change=25, notes='Morning purified water refilling batch completed', performed_by=inventory_personnel.id)
         db.session.add_all([log1, log2, log3])
         db.session.commit()
 
@@ -230,6 +230,17 @@ def seed_database(app):
         db.session.add_all(customers)
         db.session.commit()
 
+        # Link a Customer Portal user account to Maria Elena Santos (c3)
+        customer_user = User(
+            username='customer',
+            full_name=c3.name,
+            role='customer',
+            phone=c3.contact_number,
+            customer_id=c3.id
+        )
+        customer_user.set_password('customer123')
+        db.session.add(customer_user)
+
         # 5. Orders and Payments
         c1, c2, c3, c4, c5, c6, c7 = customers[0], customers[1], customers[2], customers[3], customers[4], customers[5], customers[6]
         p_ref_rnd, p_ref_slm, p_new_rnd = products[0], products[1], products[2]
@@ -249,7 +260,7 @@ def seed_database(app):
             delivery_time_slot='Morning (8:00 AM - 12:00 NN)',
             delivery_notes='Deliver to 2nd-floor clinic receptionist',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Delivered',
             payment_status='Paid',
             total_amount=75.00,
@@ -287,7 +298,7 @@ def seed_database(app):
             delivery_time_slot='Afternoon (1:00 PM - 5:00 PM)',
             delivery_notes='Leave 6 round gallons, take 4 empties (2 loaned)',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Delivered',
             payment_status='Unpaid',
             total_amount=150.00,
@@ -314,7 +325,7 @@ def seed_database(app):
             delivery_time_slot='Morning (8:00 AM - 12:00 NN)',
             delivery_notes='For bakery baking section, place directly near water filter tank',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Delivered',
             payment_status='Paid',
             total_amount=125.00,
@@ -352,7 +363,7 @@ def seed_database(app):
             delivery_time_slot='Morning (8:00 AM - 12:00 NN)',
             delivery_notes='Call upon arrival at Sitio Riverside',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Dispatched',
             payment_status='Unpaid',
             total_amount=60.00,
@@ -378,7 +389,7 @@ def seed_database(app):
             delivery_time_slot='Afternoon (1:00 PM - 5:00 PM)',
             delivery_notes='Ring doorbell at gate with Deca Homes sticker',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Pending',
             payment_status='Unpaid',
             total_amount=90.00,
@@ -404,7 +415,7 @@ def seed_database(app):
             delivery_time_slot='Afternoon (1:00 PM - 5:00 PM)',
             delivery_notes='Deliver before 3:00 PM recess. Exchange 10 empty round containers.',
             assigned_staff_id=rider.id,
-            created_by=staff.id,
+            created_by=cashier.id,
             delivery_status='Pending',
             payment_status='Unpaid',
             total_amount=250.00,

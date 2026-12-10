@@ -25,6 +25,10 @@
                         <span class="badge-status badge-paid"><i class="fa-solid fa-check-double"></i> Paid</span>
                     {% elif order.payment_status == 'Partial' %}
                         <span class="badge-status badge-partial">Partial</span>
+                    {% elif order.payment_status == 'Pending' %}
+                        <span class="badge-status badge-pending"><i class="fa-regular fa-clock"></i> Payment Pending</span>
+                    {% elif order.payment_status == 'Failed' %}
+                        <span class="badge-status badge-failed"><i class="fa-solid fa-circle-xmark"></i> Payment Failed</span>
                     {% else %}
                         <span class="badge-status badge-unpaid"><i class="fa-solid fa-circle-exclamation"></i> Unpaid</span>
                     {% endif %}
@@ -40,20 +44,47 @@
                     <i class="fa-solid fa-print me-1"></i> Print Delivery Slip
                 </a>
 
-                {% if order.delivery_status == 'Pending' %}
-                    <button type="button" class="btn btn-info text-dark" data-bs-toggle="modal" data-bs-target="#dispatchModal">
-                        <i class="fa-solid fa-motorcycle me-1"></i> Dispatch / Out for Delivery
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
-                        <i class="fa-solid fa-xmark me-1"></i> Cancel Order
-                    </button>
-                {% elif order.delivery_status == 'Dispatched' %}
-                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#deliverModal">
-                        <i class="fa-solid fa-check-double me-1"></i> Mark Delivered & Collect
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
-                        <i class="fa-solid fa-xmark me-1"></i> Cancel
-                    </button>
+                {% if order.delivery_status != 'Cancelled' and order.payment_status != 'Paid' and order.balance_due > 0 and current_user and (current_user.is_customer() or current_user.can_manage_payments()) %}
+                    <form method="POST" action="{{ url_for('payments.gcash_initiate', order_id=order.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="fa-solid fa-mobile-screen-button me-1"></i>
+                            {% if order.payment_status == 'Pending' %}
+                                Complete GCash Payment
+                            {% elif order.payment_status == 'Failed' %}
+                                Retry GCash Payment
+                            {% else %}
+                                Pay Online via GCash
+                            {% endif %}
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if current_user and current_user.can_manage_deliveries() %}
+                    {% if order.delivery_status == 'Pending' %}
+                        <button type="button" class="btn btn-info text-dark" data-bs-toggle="modal" data-bs-target="#dispatchModal">
+                            <i class="fa-solid fa-motorcycle me-1"></i> Dispatch / Out for Delivery
+                        </button>
+                        {% if not current_user.is_rider() %}
+                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel Order
+                        </button>
+                        {% endif %}
+                    {% elif order.delivery_status == 'Dispatched' %}
+                        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#deliverModal">
+                            <i class="fa-solid fa-check-double me-1"></i> Mark Delivered &amp; Collect
+                        </button>
+                        {% if not current_user.is_rider() %}
+                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel
+                        </button>
+                        {% endif %}
+                    {% endif %}
+                {% elif current_user and current_user.is_customer() and order.delivery_status == 'Pending' and order.payment_status != 'Paid' %}
+                    <form method="POST" action="{{ url_for('orders.cancel_order', id=order.id) }}" class="d-inline" onsubmit="return confirm('Cancel this pending order?');">
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel Order
+                        </button>
+                    </form>
                 {% endif %}
             </div>
         </div>
@@ -71,9 +102,13 @@
                 <div class="mb-3">
                     <div class="text-muted small fw-semibold text-uppercase">Customer Name</div>
                     <div class="fw-bold text-dark fs-5">
-                        <a href="{{ url_for('customers.view', id=order.customer.id) }}" class="text-dark text-decoration-none">
-                            {{ order.customer.name }} &rarr;
-                        </a>
+                        {% if current_user and current_user.can_manage_customers() %}
+                            <a href="{{ url_for('customers.view', id=order.customer.id) }}" class="text-dark text-decoration-none">
+                                {{ order.customer.name }} &rarr;
+                            </a>
+                        {% else %}
+                            {{ order.customer.name }}
+                        {% endif %}
                     </div>
                     <span class="badge bg-light text-secondary border">{{ order.customer.customer_type }}</span>
                 </div>
@@ -120,7 +155,7 @@
                             </div>
                             <div>
                                 <div class="fw-bold text-dark">{{ order.rider.full_name }}</div>
-                                <small class="text-muted">Staff / Delivery Rider ({{ order.rider.phone or 'Active' }})</small>
+                                <small class="text-muted">Delivery Personnel ({{ order.rider.phone or 'Active' }})</small>
                             </div>
                         </div>
                     {% else %}
@@ -226,28 +261,53 @@
             <div class="card-body p-0">
                 {% if order.payments %}
                     <div class="table-responsive">
-                        <table class="table table-custom align-middle mb-0">
+                        <table class="table table-custom table-mobile-cards align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th>Receipt No.</th>
+                                    <th>Receipt / Ref</th>
                                     <th>Date</th>
                                     <th>Method</th>
+                                    <th>Status</th>
                                     <th>Amount</th>
-                                    <th>Received By</th>
+                                    <th>Action / Info</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for pay in order.payments %}
                                     <tr>
-                                        <td>
-                                            <a href="{{ url_for('payments.receipt', id=pay.id) }}" class="fw-bold text-dark text-decoration-none">
-                                                {{ pay.payment_number }}
-                                            </a>
+                                        <td data-label="Receipt / Ref">
+                                            {% if pay.payment_status == 'Paid' and (current_user.is_customer() or current_user.can_manage_payments()) %}
+                                                <a href="{{ url_for('payments.receipt', id=pay.id) }}" class="fw-bold text-dark text-decoration-none font-mono">
+                                                    {{ pay.payment_number }}
+                                                </a>
+                                            {% else %}
+                                                <span class="fw-bold text-dark font-mono">{{ pay.payment_number }}</span>
+                                            {% endif %}
+                                            {% if pay.reference_no %}
+                                                <div class="small text-muted font-mono">Ref: {{ pay.reference_no }}</div>
+                                            {% endif %}
                                         </td>
-                                        <td>{{ pay.payment_date | format_dt }}</td>
-                                        <td><span class="badge bg-light text-dark border">{{ pay.payment_method }}</span></td>
-                                        <td class="fw-bold text-success">{{ pay.amount | php }}</td>
-                                        <td>{{ pay.receiver.full_name if pay.receiver else 'Staff' }}</td>
+                                        <td data-label="Date" class="small font-mono">{{ pay.payment_date | format_dt }}</td>
+                                        <td data-label="Method"><span class="badge bg-light text-dark border">{{ pay.payment_method }}</span></td>
+                                        <td data-label="Status">
+                                            {% if pay.payment_status == 'Paid' %}
+                                                <span class="badge-status badge-paid">Paid</span>
+                                            {% elif pay.payment_status == 'Pending' %}
+                                                <span class="badge-status badge-pending">Pending</span>
+                                            {% else %}
+                                                <span class="badge-status badge-failed">Failed</span>
+                                            {% endif %}
+                                        </td>
+                                        <td data-label="Amount" class="fw-bold text-success font-mono">{{ pay.amount | php }}</td>
+                                        <td data-label="Action / Info">
+                                            {% if pay.payment_status == 'Pending' and pay.gateway_transaction_id and (current_user.is_customer() or current_user.can_manage_payments()) %}
+                                                <a href="{{ url_for('payments.gcash_checkout', gateway_txn_id=pay.gateway_transaction_id) }}" class="btn btn-sm btn-primary">
+                                                    Verify GCash
+                                                </a>
+                                            {% else %}
+                                                <span class="small text-muted">{{ pay.receiver.full_name if pay.receiver else 'GCash Online' }}</span>
+                                            {% endif %}
+                                        </td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -282,6 +342,7 @@
                         Dispatching moves this order to <strong>Out for Delivery</strong> and automatically deducts the filled water containers from the refilling station stock.
                     </p>
 
+                    {% if current_user and not current_user.is_rider() %}
                     <div class="mb-3">
                         <label class="form-label small fw-semibold text-secondary">Assign Delivery Rider</label>
                         <select name="assigned_staff_id" class="form-select" required>
@@ -292,6 +353,7 @@
                             {% endfor %}
                         </select>
                     </div>
+                    {% endif %}
 
                     <div class="alert alert-light border small">
                         <strong>Order Summary:</strong><br>
@@ -337,13 +399,19 @@
                     </div>
 
                     <h6 class="fw-bold text-dark border-bottom pb-2 mt-4">2. Payment Settlement</h6>
+                    {% if order.payment_status == 'Paid' %}
+                        <div class="alert alert-success small mb-0">
+                            <i class="fa-solid fa-circle-check me-1"></i>
+                            <strong>Already Paid in Full ({{ order.amount_paid | php }})</strong> — No collection needed on delivery.
+                        </div>
+                    {% else %}
                     <div class="mb-3">
                         <label class="form-label small fw-semibold text-secondary">Payment Settlement Option</label>
                         <div class="d-flex flex-column gap-2">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="payment_option" id="payFull" value="cash_full" checked onchange="togglePartial(false)">
                                 <label class="form-check-label fw-semibold" for="payFull">
-                                    Cash on Delivery in Full ({{ order.total_amount | php }})
+                                    Full Payment ({{ order.balance_due | php }})
                                 </label>
                             </div>
                             <div class="form-check">
@@ -363,7 +431,7 @@
 
                     <div id="partialAmountDiv" class="mb-3 d-none">
                         <label class="form-label small fw-semibold text-secondary">Amount Collected (PHP)</label>
-                        <input type="number" step="0.01" name="amount_collected" class="form-control" value="0.00" min="0" max="{{ order.total_amount }}">
+                        <input type="number" step="0.01" name="amount_collected" class="form-control" value="0.00" min="0" max="{{ order.balance_due }}">
                         <div class="form-text small">Balance will be charged to customer's account.</div>
                     </div>
 
@@ -372,14 +440,15 @@
                         <select name="payment_method" class="form-select">
                             <option value="Cash on Delivery">Cash on Delivery (Collected by Rider)</option>
                             <option value="Cash at Counter">Cash at Counter</option>
-                            <option value="GCash / Bank Transfer">GCash / Bank Transfer</option>
+                            <option value="GCash">GCash</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-secondary">Receipt Reference (Optional)</label>
-                        <input type="text" name="payment_reference" class="form-control" placeholder="e.g. OR-8891">
+                        <label class="form-label small fw-semibold text-secondary">Receipt / GCash Reference (Optional)</label>
+                        <input type="text" name="payment_reference" class="form-control" placeholder="e.g. OR-8891 or GCash Ref">
                     </div>
+                    {% endif %}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>

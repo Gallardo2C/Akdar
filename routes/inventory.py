@@ -1,16 +1,18 @@
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
-from models import db, InventoryItem, InventoryLog, User
-from routes.auth import login_required
+from models import db, InventoryItem, InventoryLog, Product, User
+from routes.auth import inventory_personnel_required
 
 inventory_bp = Blueprint('inventory', __name__)
 
 @inventory_bp.route('/')
-@login_required
+@inventory_personnel_required
 def index():
     containers = InventoryItem.query.filter_by(category='Container').all()
     consumables = InventoryItem.query.filter(InventoryItem.category.in_(['Cap / Seal', 'Supplies'])).all()
     recent_logs = InventoryLog.query.order_by(InventoryLog.created_at.desc()).limit(15).all()
+    low_stock_items = [item for item in InventoryItem.query.all() if item.is_low_stock]
+    active_products = Product.query.filter_by(is_active=True).order_by(Product.category.asc(), Product.name.asc()).all()
 
     # Calculate overall container summary
     total_owned = sum(c.total_containers_owned for c in containers)
@@ -24,6 +26,8 @@ def index():
         containers=containers,
         consumables=consumables,
         recent_logs=recent_logs,
+        low_stock_items=low_stock_items,
+        active_products=active_products,
         total_owned=total_owned,
         total_filled=total_filled,
         total_empty=total_empty,
@@ -32,7 +36,7 @@ def index():
     )
 
 @inventory_bp.route('/refill-batch', methods=['POST'])
-@login_required
+@inventory_personnel_required
 def refill_batch():
     item_id = request.form.get('item_id', type=int)
     batch_quantity = request.form.get('batch_quantity', type=int)
@@ -97,7 +101,7 @@ def refill_batch():
     return redirect(url_for('inventory.index'))
 
 @inventory_bp.route('/adjust', methods=['POST'])
-@login_required
+@inventory_personnel_required
 def adjust():
     item_id = request.form.get('item_id', type=int)
     action_type = request.form.get('action_type')  # 'Stock In', 'Damage Recorded', 'Adjustment'
@@ -159,7 +163,7 @@ def adjust():
     return redirect(url_for('inventory.index'))
 
 @inventory_bp.route('/logs')
-@login_required
+@inventory_personnel_required
 def logs():
     logs_list = InventoryLog.query.order_by(InventoryLog.created_at.desc()).all()
     return render_template('inventory/logs.html', logs=logs_list)

@@ -35,11 +35,18 @@
 
 <!-- Container Fleet Ledger Table -->
 <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3 fw-bold text-dark">
-        <i class="fa-solid fa-boxes-stacked text-primary me-2"></i> Container Asset Balance Summary
+    <div class="card-header bg-white py-3 fw-bold text-dark d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <i class="fa-solid fa-boxes-stacked text-primary me-2"></i> Container Asset Balance Summary
+        </div>
+        {% if current_user and not current_user.can_view_reports() %}
+        <a href="{{ url_for('inventory.index') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back to Inventory
+        </a>
+        {% endif %}
     </div>
     <div class="table-responsive">
-        <table class="table table-custom align-middle">
+        <table class="table table-custom table-mobile-cards align-middle">
             <thead>
                 <tr>
                     <th>Container Type</th>
@@ -53,15 +60,15 @@
             <tbody>
                 {% for c in containers %}
                     <tr>
-                        <td>
+                        <td data-label="Container Type">
                             <div class="fw-bold text-dark">{{ c.item_name }}</div>
                             <small class="text-muted">Code: {{ c.item_code }}</small>
                         </td>
-                        <td class="text-center fw-bold text-primary">{{ c.filled_stock }}</td>
-                        <td class="text-center fw-bold text-warning">{{ c.empty_stock }}</td>
-                        <td class="text-center fw-bold text-info">{{ c.loaned_stock }}</td>
-                        <td class="text-center fw-bold text-danger">{{ c.damaged_stock }}</td>
-                        <td class="text-end fw-bold text-dark fs-6">{{ c.total_containers_owned }}</td>
+                        <td data-label="Filled" class="text-center fw-bold text-primary">{{ c.filled_stock }}</td>
+                        <td data-label="Empty" class="text-center fw-bold text-warning">{{ c.empty_stock }}</td>
+                        <td data-label="Loaned" class="text-center fw-bold text-info">{{ c.loaned_stock }}</td>
+                        <td data-label="Damaged" class="text-center fw-bold text-danger">{{ c.damaged_stock }}</td>
+                        <td data-label="Total Owned" class="text-end fw-bold text-dark fs-6">{{ c.total_containers_owned }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -69,7 +76,8 @@
     </div>
 </div>
 
-<!-- Customers Currently Holding Gallons -->
+{% if current_user and current_user.can_manage_customers() %}
+<!-- Customers Currently Holding Gallons (Admin Only) -->
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
         <div class="fw-bold text-dark">
@@ -138,4 +146,5 @@
         </table>
     </div>
 </div>
+{% endif %}
 {% endblock %}

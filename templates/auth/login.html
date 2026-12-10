@@ -68,7 +68,7 @@
             <div class="small text-info text-uppercase font-mono" style="letter-spacing: 0.06em; font-size: 0.76rem;">Commercial Management & Cashier POS</div>
         </div>
 
-        <div class="p-4 p-md-5">
+        <div class="p-3 p-sm-4 p-md-5">
             <!-- Flash Alerts -->
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
@@ -98,9 +98,15 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mb-4 shadow-sm">
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mb-3 shadow-sm">
                     <i class="fa-solid fa-right-to-bracket me-2"></i> Sign In
                 </button>
+
+                <div class="text-center mb-3">
+                    <a href="{{ url_for('auth.register') }}" class="small text-primary text-decoration-none fw-semibold">
+                        <i class="fa-solid fa-user-plus me-1"></i> New Customer? Create an Online Ordering Account
+                    </a>
+                </div>
             </form>
 
             <!-- Quick Demo Credential Selectors -->
@@ -118,12 +124,16 @@
                         <span class="badge bg-dark font-mono">admin</span>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-secondary text-start d-flex justify-content-between align-items-center" onclick="fillCreds('staff', 'staff123')">
-                        <span><i class="fa-solid fa-user-gear me-2 text-secondary"></i><strong>Station Staff</strong></span>
-                        <span class="badge bg-secondary font-mono">staff</span>
+                        <span><i class="fa-solid fa-boxes-stacked me-2 text-secondary"></i><strong>Inventory Personnel</strong></span>
+                        <span class="badge bg-secondary font-mono">inventory</span>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-info text-start d-flex justify-content-between align-items-center" onclick="fillCreds('rider', 'rider123')">
-                        <span><i class="fa-solid fa-motorcycle me-2 text-info"></i><strong>Delivery Rider</strong></span>
+                        <span><i class="fa-solid fa-motorcycle me-2 text-info"></i><strong>Delivery Personnel</strong></span>
                         <span class="badge bg-info text-dark font-mono">rider</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success text-start d-flex justify-content-between align-items-center" onclick="fillCreds('customer', 'customer123')">
+                        <span><i class="fa-solid fa-cart-shopping me-2 text-success"></i><strong>Customer (Online Order)</strong></span>
+                        <span class="badge bg-success font-mono">customer</span>
                     </button>
                 </div>
             </div>

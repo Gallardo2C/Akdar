@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, date
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify, current_app
 from sqlalchemy import func
@@ -8,13 +9,17 @@ pos_bp = Blueprint('pos', __name__)
 
 def generate_pos_reference():
     year = datetime.now().year
-    count = Order.query.filter(Order.order_number.like(f"POS-{year}-%")).count() + 1
-    return f"POS-{year}-{count:04d}"
+    seq = Order.query.filter(Order.order_number.like(f"POS-{year}-%")).count() + 1
+    while Order.query.filter_by(order_number=f"POS-{year}-{seq:04d}").first():
+        seq += 1
+    return f"POS-{year}-{seq:04d}"
 
 def generate_payment_number():
     year = datetime.now().year
-    count = Payment.query.count() + 1
-    return f"PAY-{year}-{count:04d}"
+    seq = Payment.query.count() + 1
+    while Payment.query.filter_by(payment_number=f"PAY-{year}-{seq:04d}").first():
+        seq += 1
+    return f"PAY-{year}-{seq:04d}"
 
 @pos_bp.route('/')
 @login_required
@@ -38,7 +43,12 @@ def index():
     current_user_id = session.get('user_id')
 
     today_sales_cashier = db.session.query(func.coalesce(func.sum(Payment.amount), 0.0))\
-        .filter(Payment.received_by == current_user_id, Payment.payment_date >= today_start, Payment.payment_date <= today_end)\
+        .filter(
+            Payment.received_by == current_user_id,
+            Payment.payment_status == 'Paid',
+            Payment.payment_date >= today_start,
+            Payment.payment_date <= today_end
+        )\
         .scalar()
 
     today_txns_cashier = Order.query.filter(Order.created_by == current_user_id, Order.order_date >= today_start, Order.order_date <= today_end).count()
@@ -46,6 +56,8 @@ def index():
     # Station settings
     station_name = SystemSetting.get_setting('station_name', current_app.config.get('STATION_NAME', 'Water Refilling System'))
     receipt_header = SystemSetting.get_setting('receipt_header', 'WATER REFILLING SYSTEM')
+    gcash_merchant_name = SystemSetting.get_setting('gcash_merchant_name', current_app.config.get('GCASH_MERCHANT_NAME', 'Water Refilling System'))
+    gcash_account_number = SystemSetting.get_setting('gcash_account_number', current_app.config.get('GCASH_MERCHANT_NUMBER', '0917-555-9283'))
 
     return render_template(
         'pos/index.html',
@@ -59,6 +71,8 @@ def index():
         today_txns_cashier=today_txns_cashier,
         station_name=station_name,
         receipt_header=receipt_header,
+        gcash_merchant_name=gcash_merchant_name,
+        gcash_account_number=gcash_account_number,
         current_date=date.today().strftime('%b %d, %Y')
     )
 
@@ -73,11 +87,21 @@ def checkout():
         customer_id = request.form.get('customer_id', type=int)
         walk_in_name = request.form.get('walk_in_name', '').strip()
         payment_method = request.form.get('payment_method', 'Cash').strip()
+        gcash_reference = request.form.get('gcash_reference', '').strip()
+        gcash_mobile = request.form.get('gcash_mobile', '').strip()
         amount_received = float(request.form.get('amount_received', 0.0) or 0.0)
         discount_type = request.form.get('discount_type', 'none')
         discount_value = float(request.form.get('discount_value', 0.0) or 0.0)
         notes = request.form.get('notes', '').strip()
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.form.get('is_ajax') == '1'
+
+        # Enforce allowed POS payment methods (Cash or GCash only)
+        if payment_method not in ['Cash', 'GCash']:
+            msg = f"Unsupported payment method '{payment_method}'. Only Cash and GCash are accepted."
+            if is_ajax:
+                return jsonify({'success': False, 'message': msg}), 400
+            flash(msg, 'danger')
+            return redirect(url_for('pos.index'))
 
         # Line items
         product_ids = request.form.getlist('product_id[]')
@@ -184,7 +208,13 @@ def checkout():
                 return redirect(url_for('pos.index'))
             change_given = round(amount_received - total_amount, 2)
         else:
-            # GCash, Card, Bank Transfer: exact amount received
+            # GCash: exact amount received & require valid GCash Reference Number
+            if not gcash_reference or len(gcash_reference) < 6:
+                msg = "Please enter a valid GCash Reference Number (minimum 6 characters) to confirm GCash payment."
+                if is_ajax:
+                    return jsonify({'success': False, 'message': msg}), 400
+                flash(msg, 'danger')
+                return redirect(url_for('pos.index'))
             amount_received = total_amount
             change_given = 0.0
 
@@ -196,6 +226,7 @@ def checkout():
             order_number=pos_ref,
             customer_id=customer.id,
             order_type='Walk-in',
+            order_source='POS',
             delivery_address='Store Counter (Walk-in)',
             barangay=customer.barangay if customer.customer_type != 'Walk-in' else 'Station Walk-in',
             contact_number=customer.contact_number if customer.customer_type != 'Walk-in' else 'In-Store',
@@ -269,14 +300,19 @@ def checkout():
                         seal_item.quantity_on_hand = max(0, seal_item.quantity_on_hand - qty)
 
         # Create Payment Record
+        now_utc = datetime.utcnow()
         payment = Payment(
             payment_number=generate_payment_number(),
             customer_id=customer.id,
             order_id=order.id,
             amount=total_amount,
             payment_method=payment_method,
-            payment_date=datetime.utcnow(),
-            reference_no=order.order_number,
+            payment_status='Paid',
+            gateway_transaction_id=f"GCASH-POS-{secrets.token_hex(4).upper()}" if payment_method == 'GCash' else None,
+            gcash_mobile_number=gcash_mobile if payment_method == 'GCash' and gcash_mobile else None,
+            verified_at=now_utc,
+            payment_date=now_utc,
+            reference_no=gcash_reference if payment_method == 'GCash' else order.order_number,
             notes=f"POS In-Store Walk-in ({payment_method})",
             received_by=current_user_id
         )
