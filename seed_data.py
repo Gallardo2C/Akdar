@@ -227,8 +227,12 @@ def seed_database(app):
                 gallons_on_hand=2
             )
         ]
+
         db.session.add_all(customers)
         db.session.commit()
+
+        # Assign customer references
+        c1, c2, c3, c4, c5, c6, c7 = customers[0], customers[1], customers[2], customers[3], customers[4], customers[5], customers[6]
 
         # Link a Customer Portal user account to Maria Elena Santos (c3)
         customer_user = User(
@@ -242,11 +246,12 @@ def seed_database(app):
         db.session.add(customer_user)
 
         # 5. Orders and Payments
-        c1, c2, c3, c4, c5, c6, c7 = customers[0], customers[1], customers[2], customers[3], customers[4], customers[5], customers[6]
         p_ref_rnd, p_ref_slm, p_new_rnd = products[0], products[1], products[2]
 
         today = date.today()
         yesterday = today - timedelta(days=1)
+
+
 
         # Order 1: Delivered yesterday, fully paid (Cash on Delivery)
         o1 = Order(
